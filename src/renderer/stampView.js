@@ -106,13 +106,22 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     ctx.setLineDash([]);
 
     // 6. Suggested segments (blue, medium)
-    ctx.strokeStyle = 'rgba(100,150,255,0.6)';
-    ctx.lineWidth   = 2;
-    for (const seg of suggested) {
+    const hidden = editor.hiddenSuggestions();
+    for (let i = 0; i < suggested.length; i++) {
+      if (hidden.has(i)) continue;
+
+      const seg = suggested[i];
+      const isHovered = hoverState()?.type === 'suggested' && hoverState().index === i;
+      
+      ctx.strokeStyle = isHovered ? 'rgba(255,100,100,0.8)' : 'rgba(100,150,255,0.6)';
+      ctx.lineWidth   = isHovered ? 3 : 2;
+      if (isHovered) ctx.setLineDash([4, 2]);
+
       ctx.beginPath();
       ctx.moveTo(seg.start.x, seg.start.y);
       ctx.lineTo(seg.end.x,   seg.end.y);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // 7. Authored segments (gold)
@@ -275,6 +284,24 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
             break;
         }
       }
+
+      if (!foundHover) {
+        // Check for hover over suggested segments for hiding
+        const suggested = editor.suggestedSegments();
+        const hidden = editor.hiddenSuggestions();
+        for (let i = 0; i < suggested.length; i++) {
+          if (hidden.has(i)) continue;
+          const seg = suggested[i];
+          const dstart = vec2.dist(pt, seg.start);
+          const dend = vec2.dist(pt, seg.end);
+          const dline = vec2.dist(seg.start, seg.end);
+          if (dstart + dend < dline + 2) {
+            foundHover = { type: 'suggested', index: i };
+            break;
+          }
+        }
+      }
+
       setHoverState(foundHover);
     }
   };
@@ -295,9 +322,15 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
   };
 
   const onKeyDown = e => {
-    if ((e.key === 'Backspace' || e.key === 'Delete') && hoverState()?.type === 'segment') {
-        getStampEditor().removeSegment(hoverState().index);
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      const hover = hoverState();
+      if (hover?.type === 'segment') {
+        getStampEditor().removeSegment(hover.index);
         setHoverState(null);
+      } else if (hover?.type === 'suggested') {
+        getStampEditor().hideSuggested(hover.index);
+        setHoverState(null);
+      }
     }
   };
 

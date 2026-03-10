@@ -29,6 +29,7 @@ export default function App() {
   const [showInterlace, setShowInterlace] = createSignal(savedState.showInterlace ?? true);
   const [visibleRatios, setVisibleRatios] = createSignal(new Set(savedState.visibleRatios || []));
   const [selectedPreset, setPreset]       = createSignal(PRESETS.find(p => p.id === savedState.selectedPresetId) || null);
+  const [toast, setToast]                 = createSignal(null);
 
   // ── Hankin parameters ────────────────────────────────────────────
   const [rawAngle,   setRawAngle]   = createSignal(savedState.rawAngle || DEFAULT_PRESET.params.rawAngle || 60);
@@ -157,6 +158,53 @@ export default function App() {
     if (preset.params.rawAngle !== undefined) setRawAngle(preset.params.rawAngle);
     if (preset.params.step !== undefined) setStep(preset.params.step);
     if (preset.params.innerScale !== undefined) setInnerScale(preset.params.innerScale);
+
+    // 2. Clear any existing claimed segments so the generator is fresh
+    stampEditor().clearClaimed(); 
+
+    // 3. Inject the micro edits
+    stampEditor().loadMicroEdits(preset.microEdits);
+  };
+
+  const exportToConsole = () => {
+    const params = {};
+    if (method() === 'hankin') params.rawAngle = rawAngle();
+    if (method() === 'circle' || method() === 'rosette') params.step = step();
+    if (method() === 'rosette') params.innerScale = innerScale();
+
+    const editor = stampEditor();
+    const currentScale = scale();
+    
+    const microEdits = {
+      hiddenSuggestedIndices: Array.from(editor.hiddenSuggestions()),
+      authoredSegments: editor.authoredSegments().map(seg => ({
+        start: { x: seg.start.x / currentScale, y: seg.start.y / currentScale },
+        end:   { x: seg.end.x   / currentScale, y: seg.end.y   / currentScale }
+      }))
+    };
+
+    const preset = {
+      id: `exported-${Date.now()}`,
+      name: 'Exported Preset',
+      tradition: 'Custom',
+      description: 'Hand-authored or modified from editor',
+      n: n(),
+      method: method(),
+      params,
+      microEdits
+    };
+
+    const json = JSON.stringify(preset, null, 2);
+    console.log("EXPORTED PRESET JSON:");
+    console.log(json);
+    navigator.clipboard.writeText(json).then(() => {
+      setToast('Copied to clipboard!');
+      setTimeout(() => setToast(null), 2000);
+    }).catch(err => {
+      console.error('Could not copy text: ', err);
+      setToast('Failed to copy');
+      setTimeout(() => setToast(null), 2000);
+    });
   };
 
   return (
@@ -230,7 +278,20 @@ export default function App() {
 
         {/* Presets */}
         <div>
-          <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '6px' }}>Presets</div>
+          <div style={{ display: 'flex', 'justify-content': 'space-between', 'align-items': 'center', 'margin-bottom': '6px' }}>
+            <div style={{ 'font-size': '11px', color: '#888' }}>Presets</div>
+            <button onClick={exportToConsole}
+              style={{
+                background: '#2a2a2a', color: '#c8a04a', border: '1px solid #c8a04a',
+                padding: '3px 8px', 'font-size': '10px', 'font-weight': 'bold',
+                'border-radius': '4px', cursor: 'pointer', transition: 'all 0.2s'
+              }}
+              onMouseOver={(e) => { e.target.style.background = '#c8a04a'; e.target.style.color = '#111'; }}
+              onMouseOut={(e) => { e.target.style.background = '#2a2a2a'; e.target.style.color = '#c8a04a'; }}
+            >
+              Export to Clipboard
+            </button>
+          </div>
 
           {/* Selected Preset Info */}
           <Show when={selectedPreset()}>
@@ -394,6 +455,25 @@ export default function App() {
                   style={{ width: '100%', height: '100%', display: 'block' }} />
         </div>
       </div>
+
+      {/* Toast Notification */}
+      <Show when={toast()}>
+        <div style={{
+          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
+          background: '#c8a04a', color: '#111', padding: '8px 16px', 'border-radius': '4px',
+          'font-size': '12px', 'font-weight': 'bold', 'box-shadow': '0 4px 12px rgba(0,0,0,0.5)',
+          'z-index': 1000, animation: 'fadeIn 0.2s ease-out'
+        }}>
+          {toast()}
+        </div>
+      </Show>
+
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translate(-50%, 10px); }
+          to { opacity: 1; transform: translate(-50%, 0); }
+        }
+      `}</style>
 
     </div>
   );

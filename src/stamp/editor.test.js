@@ -182,5 +182,68 @@ describe('Stamp Editor', () => {
       dispose();
     }));
   });
+
+  describe('Micro-edits and Hiding', () => {
+    test('hideSuggested adds index to hiddenSuggestions and filters activeSegments', () => createRoot(dispose => {
+      const editor = setupEditor();
+      const segs = [
+          { start: { x: 10, y: 10 }, end: { x: 20, y: 10 } },
+          { start: { x: 30, y: 10 }, end: { x: 40, y: 10 } }
+      ];
+      editor.setSuggestion(segs);
+      expect(editor.activeSegments().length).toBe(2);
+
+      editor.hideSuggested(0);
+      expect(editor.hiddenSuggestions().has(0)).toBe(true);
+      expect(editor.activeSegments().length).toBe(1);
+      expect(editor.activeSegments()[0].start).toEqual(segs[1].start);
+      dispose();
+    }));
+
+    test('clearClaimed resets both claimed and hiddenSuggestions', () => createRoot(dispose => {
+      const editor = setupEditor();
+      editor.setSuggestion([{ start: { x: 10, y: 10 }, end: { x: 20, y: 10 } }]);
+      editor.claimSegment(0);
+      editor.hideSuggested(0);
+      
+      expect(editor.claimed().size).toBe(1);
+      expect(editor.hiddenSuggestions().size).toBe(1);
+      
+      editor.clearClaimed();
+      expect(editor.claimed().size).toBe(0);
+      expect(editor.hiddenSuggestions().size).toBe(0);
+      dispose();
+    }));
+
+    test('loadMicroEdits scales authored segments and sets hidden suggestions', () => createRoot(dispose => {
+      const editor = setupEditor(); // scale default is 100
+      const microEdits = {
+        hiddenSuggestedIndices: [5],
+        authoredSegments: [
+          { start: { x: 0.1, y: 0.1 }, end: { x: 0.5, y: 0.5 } }
+        ]
+      };
+
+      editor.loadMicroEdits(microEdits);
+      
+      expect(editor.hiddenSuggestions().has(5)).toBe(true);
+      expect(editor.authoredSegments().length).toBe(1);
+      // Normalized 0.1 * scale 100 = 10
+      expect(editor.authoredSegments()[0].start).toEqual({ x: 10, y: 10 });
+      expect(editor.authoredSegments()[0].role).toBe('motif');
+      dispose();
+    }));
+
+    test('loadMicroEdits(null) clears authored and hidden state', () => createRoot(dispose => {
+      const editor = setupEditor();
+      editor.loadMicroEdits({ hiddenSuggestedIndices: [1], authoredSegments: [{ start: {x:0, y:0}, end: {x:1, y:1} }] });
+      expect(editor.authoredSegments().length).toBe(1);
+      
+      editor.loadMicroEdits(null);
+      expect(editor.authoredSegments().length).toBe(0);
+      expect(editor.hiddenSuggestions().size).toBe(0);
+      dispose();
+    }));
+  });
 });
 

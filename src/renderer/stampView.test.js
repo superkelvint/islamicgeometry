@@ -54,10 +54,14 @@ describe('attachStampView', () => {
       scaledAxes: vi.fn(() => []),
       proportionalGrid: vi.fn(() => []),
       diagnostics: vi.fn(() => []),
+      hiddenSuggestions: vi.fn(() => new Set()),
       snapEndpoint: vi.fn((pt) => ({ point: pt, label: null, snapped: false })),
       moveEndpoint: vi.fn((idx, key, pt) => ({ point: pt, label: null, snapped: false })),
       addSegment: vi.fn(),
       claimSegment: vi.fn(),
+      hideSuggested: vi.fn(),
+      clearClaimed: vi.fn(),
+      loadMicroEdits: vi.fn(),
     };
 
     wallpaperGroup = {

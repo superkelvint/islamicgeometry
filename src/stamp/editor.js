@@ -17,6 +17,7 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
   const [authoredSegments,  setAuthoredSegments]  = createSignal(initialAuthoredSegments);
   const [claimed,           setClaimed]           = createSignal(new Set());
   const [previewSegment,    setPreviewSegment]    = createSignal(null);
+  const [hiddenSuggestions, setHiddenSuggestions] = createSignal(new Set());
 
   const proportionalGrid = createMemo(() =>
     buildProportionalGrid({
@@ -38,10 +39,11 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
   const activeSegments = createMemo(() => {
     const s = suggestedSegments();
     const c = claimed();
+    const h = hiddenSuggestions();
     const previews = previewSegment() ? [previewSegment()] : [];
     return [
       ...authoredSegments(),
-      ...s.filter((_, i) => !c.has(i)),
+      ...s.filter((_, i) => !c.has(i) && !h.has(i)),
       ...previews,
     ];
   });
@@ -133,9 +135,41 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
     }
   }
 
+  function hideSuggested(index) {
+    setHiddenSuggestions(new Set([...hiddenSuggestions(), index]));
+  }
+
+  function clearClaimed() {
+    setClaimed(new Set());
+    setHiddenSuggestions(new Set());
+  }
+
+  function loadMicroEdits(microEdits) {
+    if (!microEdits) {
+      setAuthoredSegments([]);
+      setHiddenSuggestions(new Set());
+      return;
+    }
+
+    const currentScale = scale();
+
+    // Scale the normalized preset coordinates up to the canvas size
+    const scaledAuthored = microEdits.authoredSegments.map(seg => ({
+      start: { x: seg.start.x * currentScale, y: seg.start.y * currentScale },
+      end:   { x: seg.end.x * currentScale,   y: seg.end.y * currentScale },
+      authored: true,
+      role: 'motif'
+    }));
+
+    setAuthoredSegments(scaledAuthored);
+    setHiddenSuggestions(new Set(microEdits.hiddenSuggestedIndices));
+  }
+
   return {
     suggestedSegments, authoredSegments, activeSegments, claimed, previewSegment,
+    hiddenSuggestions,
     proportionalGrid, scaledAxes, diagnostics,
-    setSuggestion, snapEndpoint, claimSegment, addSegment, moveEndpoint, removeSegment, setPreviewSegment
+    setSuggestion, snapEndpoint, claimSegment, addSegment, moveEndpoint, removeSegment, setPreviewSegment,
+    hideSuggested, clearClaimed, loadMicroEdits
   };
 }
