@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Islamic Geometry Engine — Visual Verification</title>
+    <style>
+        :root {
+            --bg-deep: #0f0f1a;
+            --bg-card: #1a1a2e;
+            --text-main: #e0e0e0;
+            --text-dim: #9090a0;
+            --accent: #4cc9f0;
+            --success: #4ade80;
+            --error: #f72585;
+            --border: #ffffff18;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        aside {
+            width: 260px;
+            background-color: var(--bg-card);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        header h1 {
+            font-size: 1.2rem;
+            margin: 0;
+            color: var(--accent);
+        }
+
+        #nav {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 0;
+        }
+
+        .nav-section {
+            padding: 15px 20px 5px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-dim);
+        }
+
+        .nav-item {
+            padding: 8px 20px;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            text-decoration: none;
+            display: block;
+            border-left: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover {
+            background-color: var(--bg-deep);
+            color: var(--accent);
+        }
+
+        .nav-item.active {
+            background-color: var(--bg-deep);
+            border-left-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Main Area */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 40px;
+            scroll-behavior: smooth;
+        }
+
+        .panel-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 60px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .panel-card {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 15px 20px;
+            background-color: #ffffff05;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-info h2 {
+            margin: 0;
+            font-size: 1.1rem;
+        }
+
+        .panel-info p {
+            margin: 5px 0 0;
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .panel-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-pass { background-color: #4ade8020; color: var(--success); }
+        .status-fail { background-color: #f7258520; color: var(--error); }
+        .status-none { background-color: #ffffff10; color: var(--text-dim); }
+
+        .panel-body {
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            background-image: 
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        canvas {
+            background-color: #000000;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 4px;
+        }
+
+        .panel-footer {
+            padding: 10px 20px;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            border-top: 1px solid var(--border);
+        }
+
+    </style>
+</head>
+<body>
+    <aside>
+        <header>
+            <h1>Islamic Geo</h1>
+            <div style="font-size: 0.7rem; color: var(--text-dim); margin-top: 4px;">Visual Verification</div>
+        </header>
+        <div id="nav">
+            <!-- Populated by main.js -->
+        </div>
+    </aside>
+
+    <main id="container">
+        <div id="panels" class="panel-grid">
+            <!-- Populated by main.js -->
+        </div>
+    </main>
+
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

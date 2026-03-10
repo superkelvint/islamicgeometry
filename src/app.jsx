@@ -1,0 +1,284 @@
+import { createSignal, createMemo, createEffect, onMount, Show, For } from 'solid-js';
+import { createSnapGrid }           from './geometry/snapGrid.js';
+import { createFramework }          from './domain/hankin/framework.js';
+import { createContactAngle }       from './domain/hankin/contactAngle.js';
+import { createMidpointRays }       from './domain/hankin/midpointRays.js';
+import { createExtendUntil }        from './domain/hankin/extendUntil.js';
+import { createFrameworkCircle }    from './domain/circle/dividedCircle.js';
+import { createChordFamily }        from './domain/circle/chordFamily.js';
+import { canonicalRosetteRatio }    from './domain/circle/concentricCircles.js';
+import { createStrandNetwork }      from './domain/shared/strandNetwork.js';
+import { createInterlace }          from './domain/shared/interlace.js';
+import { createSymmetryField }      from './domain/shared/symmetryField.js';
+import { createStampEditor }        from './stamp/editor.js';
+import { groupForFold }             from './wallpaperGroups/index.js';
+import { attachStampView }          from './renderer/stampView.js';
+import { attachPatternView }        from './renderer/patternView.js';
+import { PRESETS, DEFAULT_PRESET }  from './presets/index.js';
+
+export default function App() {
+  // ── Shared parameters ────────────────────────────────────────────
+  const [n,             setN]             = createSignal(DEFAULT_PRESET.n);
+  const [scale,         setScale]         = createSignal(150);
+  const [method,        setMethod]        = createSignal(DEFAULT_PRESET.method);
+  const [showInterlace, setShowInterlace] = createSignal(true);
+
+  // ── Hankin parameters ────────────────────────────────────────────
+  const [rawAngle,   setRawAngle]   = createSignal(DEFAULT_PRESET.params.rawAngle || 60);
+
+  // ── Circle parameters ────────────────────────────────────────────
+  const [step,       setStep]       = createSignal(DEFAULT_PRESET.params.step || 3);
+  const [innerScale, setInnerScale] = createSignal(DEFAULT_PRESET.params.innerScale ?? null);
+
+  // ── Framework and wallpaper group ────────────────────────────────
+  const framework = createFramework(n, scale);
+  const group     = createMemo(() => groupForFold(n()));
+
+  // ── Stamp editor ─────────────────────────────────────────────────
+  const stampEditor = createMemo(() => createStampEditor(group(), scale));
+
+  // ── Snap grid ────────────────────────────────────────────────────
+  const snap = createMemo(() => {
+    framework.n(); framework.scale();
+    return createSnapGrid(1e-4);
+  });
+
+  // ── Hankin path ──────────────────────────────────────────────────
+  const contactAngle   = createContactAngle(rawAngle, framework);
+  const rays           = createMidpointRays(framework, contactAngle);
+  const hankinSegments = createExtendUntil(rays, framework.boundarySegments, snap);
+
+  // ── Circle path ──────────────────────────────────────────────────
+  const outerCircle = createFrameworkCircle(framework, 1.0);
+  const outerChords = createChordFamily(outerCircle, step);
+
+  const innerRadius = createMemo(() =>
+    innerScale() !== null
+      ? framework.inscribedRadius() * innerScale()
+      : canonicalRosetteRatio(framework.inscribedRadius(), n(), step())
+  );
+  const innerCircle = createFrameworkCircle(framework,
+    createMemo(() => innerRadius() / framework.inscribedRadius())
+  );
+  const innerChords = createChordFamily(innerCircle, () => 1);
+
+  // ── Feed generators into stamp as suggestions ─────────────────────
+  createEffect(() => {
+    const editor = stampEditor();
+    switch (method()) {
+      case 'hankin':  editor.setSuggestion(hankinSegments());         break;
+      case 'circle':  editor.setSuggestion(outerChords.segments());   break;
+      case 'rosette': editor.setSuggestion([
+        ...outerChords.segments(), ...innerChords.segments()
+      ]);                                                              break;
+    }
+  });
+
+  // ── Downstream pipeline reads from stamp ──────────────────────────
+  const snappedSegments = createMemo(() => {
+    const s = snap();
+    return stampEditor().activeSegments().map(seg => ({
+      ...seg, start: s.add(seg.start), end: s.add(seg.end),
+    }));
+  });
+
+  const network = createStrandNetwork(snappedSegments, snap);
+  const woven   = createInterlace(network);
+  const pattern = createSymmetryField(woven, network, framework,
+                    () => ({ width: 800, height: 600 }));
+
+  // ── Canvas refs ───────────────────────────────────────────────────
+  let stampCanvas, patternCanvas;
+
+  onMount(() => {
+    attachStampView(stampCanvas, stampEditor, group, scale);
+    attachPatternView(patternCanvas, {
+      symmetryField: pattern,
+      interlace:     woven,
+      showInterlace,
+      contradictions: () => woven().contradictions,
+    });
+  });
+
+  const applyPreset = (preset) => {
+    setN(preset.n);
+    setMethod(preset.method);
+    if (preset.params.rawAngle !== undefined) setRawAngle(preset.params.rawAngle);
+    if (preset.params.step !== undefined) setStep(preset.params.step);
+    if (preset.params.innerScale !== undefined) setInnerScale(preset.params.innerScale);
+  };
+
+  return (
+    <div style={{ display: 'flex', height: '100vh', background: '#111', color: '#eee', 'font-family': 'sans-serif' }}>
+
+      {/* Left panel: stamp + controls */}
+      <div style={{ display: 'flex', 'flex-direction': 'column', gap: '12px',
+                    padding: '16px', width: '360px', 'border-right': '1px solid #333', 'overflow-y': 'auto' }}>
+
+        {/* Title */}
+        <h1 style={{ margin: '0 0 10px 0', 'font-size': '18px', color: '#c8a04a' }}>Islamic Geometry Engine</h1>
+
+        {/* Stamp canvas */}
+        <div>
+          <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '4px' }}>
+            Fundamental Domain — edit here
+          </div>
+          <canvas ref={stampCanvas} 
+                  width={320 * (window.devicePixelRatio || 1)} 
+                  height={320 * (window.devicePixelRatio || 1)}
+                  style={{ width: '320px', height: '320px', background: '#0d0805', cursor: 'crosshair',
+                           border: '1px solid #333', 'border-radius': '4px' }} />
+        </div>
+
+        {/* Legend */}
+        <div style={{ 'font-size': '11px', color: '#888', display: 'flex', gap: '12px' }}>
+          <span><span style={{ color: 'rgba(100,150,255,0.7)', 'margin-right': '4px' }}>■</span>Suggested</span>
+          <span><span style={{ color: '#c8a04a', 'margin-right': '4px' }}>■</span>Authored</span>
+        </div>
+
+        {/* Diagnostics */}
+        <Show when={stampEditor().diagnostics().length > 0}>
+          <div style={{ background: '#1a0a00', padding: '8px', 'border-radius': '4px',
+                        'font-size': '11px', border: '1px solid #330' }}>
+            <For each={stampEditor().diagnostics()}>
+              {d => (
+                <div style={{ color: d.type === 'T-junction' ? '#ff6b00' : '#ff4444',
+                              'margin-bottom': '4px' }}>
+                  ⚠ {d.message}
+                </div>
+              )}
+            </For>
+          </div>
+        </Show>
+
+        <hr style={{ border: 'none', 'border-top': '1px solid #333', width: '100%', margin: '8px 0' }} />
+
+        {/* Presets */}
+        <div>
+          <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '6px' }}>Presets</div>
+          <div style={{ display: 'grid', 'grid-template-columns': '1fr 1fr', gap: '6px' }}>
+            <For each={PRESETS}>
+              {p => (
+                <button onClick={() => applyPreset(p)}
+                  style={{
+                    background: '#222', color: '#eee', border: '1px solid #444',
+                    padding: '6px', 'font-size': '11px', 'border-radius': '4px', cursor: 'pointer',
+                    transition: 'background 0.2s'
+                  }}
+                  onMouseOver={(e) => e.target.style.background = '#333'}
+                  onMouseOut={(e) => e.target.style.background = '#222'}
+                >
+                  {p.name}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+
+        {/* Method Selection */}
+        <div style={{ 'margin-top': '8px' }}>
+          <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '4px' }}>Construction Method</div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <For each={['hankin', 'circle', 'rosette']}>
+              {m => (
+                <label style={{ 'font-size': '12px', display: 'flex', 'align-items': 'center', gap: '4px', cursor: 'pointer' }}>
+                  <input type="radio" name="method" value={m}
+                    checked={method() === m} onChange={() => setMethod(m)} />
+                  {m.charAt(0).toUpperCase() + m.slice(1)}
+                </label>
+              )}
+            </For>
+          </div>
+        </div>
+
+        {/* Sliders */}
+        <div style={{ display: 'flex', 'flex-direction': 'column', gap: '12px', 'margin-top': '8px' }}>
+          <label style={{ 'font-size': '12px' }}>
+            Fold Count (n): <span style={{ color: '#c8a04a' }}>{n()}</span>
+            <input type="range" min="3" max="12" step="1" value={n()}
+              onInput={e => setN(+e.target.value)} style={{ width: '100%', margin: '4px 0' }} />
+          </label>
+
+          {/* Hankin controls */}
+          <Show when={method() === 'hankin'}>
+            <label style={{ 'font-size': '12px' }}>
+              Contact Angle: <span style={{ color: '#c8a04a' }}>{contactAngle.value().toFixed(1)}°</span>
+              <input type="range"
+                min={contactAngle.minAngle()} max={contactAngle.maxAngle()} step="0.5"
+                value={contactAngle.value()} onInput={e => setRawAngle(+e.target.value)}
+                style={{ width: '100%', margin: '4px 0' }} />
+            </label>
+            <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '4px' }}>
+              <For each={contactAngle.presets()}>
+                {p => (
+                  <button onClick={() => setRawAngle(p.angle)}
+                    style={{
+                      background: '#1a1a1a', color: '#aaa', border: '1px solid #333',
+                      padding: '3px 6px', 'font-size': '10px', 'border-radius': '3px', cursor: 'pointer'
+                    }}>
+                    {p.name} ({p.angle}°)
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+
+          {/* Circle controls */}
+          <Show when={method() === 'circle' || method() === 'rosette'}>
+            <label style={{ 'font-size': '12px' }}>
+              Star Step (k): <span style={{ color: '#c8a04a' }}>{step()}</span> — {'{' + n() + '/' + step() + '}'}
+              <input type="range" min="1" max={Math.floor(n() / 2) - 1} step="1"
+                value={step()} onInput={e => setStep(+e.target.value)}
+                style={{ width: '100%', margin: '4px 0' }} />
+            </label>
+          </Show>
+
+          {/* Rosette controls */}
+          <Show when={method() === 'rosette'}>
+            <label style={{ 'font-size': '12px' }}>
+              Inner Rosette Radius: <span style={{ color: '#c8a04a' }}>{innerScale()?.toFixed(2) ?? 'canonical'}</span>
+              <input type="range" min="0.3" max="0.99" step="0.01"
+                value={innerScale() ?? innerRadius() / framework.inscribedRadius()}
+                onInput={e => setInnerScale(+e.target.value)}
+                style={{ width: '100%', margin: '4px 0' }} />
+              <button onClick={() => setInnerScale(null)}
+                style={{
+                  background: '#222', color: '#aaa', border: '1px solid #444',
+                  padding: '4px 8px', 'font-size': '10px', 'border-radius': '4px',
+                  cursor: 'pointer', 'margin-top': '4px'
+                }}>
+                Reset to Canonical
+              </button>
+            </label>
+          </Show>
+
+          <label style={{ 'font-size': '12px', display: 'flex', 'align-items': 'center', gap: '6px', cursor: 'pointer', 'margin-top': '4px' }}>
+            <input type="checkbox" checked={showInterlace()}
+              onChange={e => setShowInterlace(e.target.checked)} />
+            Show Interlace Rendering
+          </label>
+
+          <Show when={!woven().isConsistent}>
+            <div style={{ color: '#ff4444', 'font-size': '11px', background: '#200', padding: '6px', 'border-radius': '4px', border: '1px solid #411' }}>
+              ⚠ Interlace contradiction at {woven().contradictions.length} crossing(s). 
+              Geometry may be too complex for simple weaving.
+            </div>
+          </Show>
+        </div>
+      </div>
+
+      {/* Right panel: pattern view */}
+      <div style={{ flex: 1, display: 'flex', 'flex-direction': 'column', background: '#0a0a0a' }}>
+        <div style={{ 'font-size': '11px', color: '#666', padding: '12px 20px', 'border-bottom': '1px solid #222', display: 'flex', 'justify-content': 'space-between' }}>
+          <span>Tiled Pattern View (Read-Only)</span>
+          <span>{woven().crossings.length} Crossings • {snappedSegments().length} Unit Segments</span>
+        </div>
+        <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+          <canvas ref={patternCanvas} width={800} height={600}
+                  style={{ width: '100%', height: '100%', display: 'block' }} />
+        </div>
+      </div>
+
+    </div>
+  );
+}
