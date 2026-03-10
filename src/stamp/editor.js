@@ -12,9 +12,9 @@ import { vec2 }                      from '../geometry/vec2.js';
  * @param {object} wallpaperGroup  from WALLPAPER_GROUPS
  * @param {function} scale         signal: framework circumradius
  */
-export function createStampEditor(wallpaperGroup, scale) {
+export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments = []) {
   const [suggestedSegments, setSuggestedSegments] = createSignal([]);
-  const [authoredSegments,  setAuthoredSegments]  = createSignal([]);
+  const [authoredSegments,  setAuthoredSegments]  = createSignal(initialAuthoredSegments);
   const [claimed,           setClaimed]           = createSignal(new Set());
   const [previewSegment,    setPreviewSegment]    = createSignal(null);
 

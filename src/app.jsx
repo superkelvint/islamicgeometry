@@ -17,25 +17,44 @@ import { attachPatternView }        from './renderer/patternView.js';
 import { PRESETS, DEFAULT_PRESET }  from './presets/index.js';
 
 export default function App() {
+  // ── Persistence ──────────────────────────────────────────────────
+  const STORAGE_KEY = 'islageo-state';
+  const savedState = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+
   // ── Shared parameters ────────────────────────────────────────────
-  const [n,             setN]             = createSignal(DEFAULT_PRESET.n);
-  const [scale,         setScale]         = createSignal(150);
-  const [method,        setMethod]        = createSignal(DEFAULT_PRESET.method);
-  const [showInterlace, setShowInterlace] = createSignal(true);
+  const [n,             setN]             = createSignal(savedState.n || DEFAULT_PRESET.n);
+  const [scale,         setScale]         = createSignal(savedState.scale || 150);
+  const [method,        setMethod]        = createSignal(savedState.method || DEFAULT_PRESET.method);
+  const [showInterlace, setShowInterlace] = createSignal(savedState.showInterlace ?? true);
 
   // ── Hankin parameters ────────────────────────────────────────────
-  const [rawAngle,   setRawAngle]   = createSignal(DEFAULT_PRESET.params.rawAngle || 60);
+  const [rawAngle,   setRawAngle]   = createSignal(savedState.rawAngle || DEFAULT_PRESET.params.rawAngle || 60);
 
   // ── Circle parameters ────────────────────────────────────────────
-  const [step,       setStep]       = createSignal(DEFAULT_PRESET.params.step || 3);
-  const [innerScale, setInnerScale] = createSignal(DEFAULT_PRESET.params.innerScale ?? null);
+  const [step,       setStep]       = createSignal(savedState.step || DEFAULT_PRESET.params.step || 3);
+  const [innerScale, setInnerScale] = createSignal(savedState.innerScale ?? DEFAULT_PRESET.params.innerScale ?? null);
 
   // ── Framework and wallpaper group ────────────────────────────────
   const framework = createFramework(n, scale);
   const group     = createMemo(() => groupForFold(n()));
 
   // ── Stamp editor ─────────────────────────────────────────────────
-  const stampEditor = createMemo(() => createStampEditor(group(), scale));
+  const stampEditor = createMemo(() => createStampEditor(group(), scale, savedState.authoredSegments || []));
+
+  // ── Persistence effect ───────────────────────────────────────────
+  createEffect(() => {
+    const state = {
+      n: n(),
+      scale: scale(),
+      method: method(),
+      showInterlace: showInterlace(),
+      rawAngle: rawAngle(),
+      step: step(),
+      innerScale: innerScale(),
+      authoredSegments: stampEditor().authoredSegments()
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  });
 
   // ── Snap grid ────────────────────────────────────────────────────
   const snap = createMemo(() => {
