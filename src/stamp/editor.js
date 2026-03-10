@@ -19,6 +19,52 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
   const [previewSegment,    setPreviewSegment]    = createSignal(null);
   const [hiddenSuggestions, setHiddenSuggestions] = createSignal(new Set());
 
+  // ── History ──────────────────────────────────────────────────────
+  // We store snapshots of (authoredSegments, hiddenSuggestions)
+  const [history,      setHistory]      = createSignal([{ 
+    authored: initialAuthoredSegments, 
+    hidden:   new Set() 
+  }]);
+  const [historyIndex, setHistoryIndex] = createSignal(0);
+
+  function pushHistory() {
+    const currentAuthored = authoredSegments();
+    const currentHidden   = new Set(hiddenSuggestions());
+    const h = history().slice(0, historyIndex() + 1);
+    
+    // Don't push if it's the same as the last state
+    const last = h[h.length - 1];
+    if (last && 
+        JSON.stringify(last.authored) === JSON.stringify(currentAuthored) && 
+        last.hidden.size === currentHidden.size && 
+        [...last.hidden].every(i => currentHidden.has(i))) {
+      return;
+    }
+
+    setHistory([...h, { authored: currentAuthored, hidden: currentHidden }]);
+    setHistoryIndex(h.length);
+  }
+
+  function undo() {
+    if (historyIndex() > 0) {
+      const prevIndex = historyIndex() - 1;
+      const state = history()[prevIndex];
+      setHistoryIndex(prevIndex);
+      setAuthoredSegments(state.authored);
+      setHiddenSuggestions(state.hidden);
+    }
+  }
+
+  function redo() {
+    if (historyIndex() < history().length - 1) {
+      const nextIndex = historyIndex() + 1;
+      const state = history()[nextIndex];
+      setHistoryIndex(nextIndex);
+      setAuthoredSegments(state.authored);
+      setHiddenSuggestions(state.hidden);
+    }
+  }
+
   const proportionalGrid = createMemo(() =>
     buildProportionalGrid({
       ...wallpaperGroup.fundamentalDomain,
@@ -101,6 +147,7 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
     
     setClaimed(new Set([...claimed(), index]));
     setAuthoredSegments([...authoredSegments(), { ...seg, authored: true }]);
+    pushHistory();
   }
 
   function addSegment(start, end) {
@@ -118,6 +165,7 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
     }
 
     setAuthoredSegments([...authoredSegments(), { start: snappedStart, end: snappedEnd, authored: true, role: 'motif' }]);
+    pushHistory();
   }
 
   function moveEndpoint(segIndex, endpointKey, rawPoint) {
@@ -132,16 +180,19 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
     const current = authoredSegments();
     if (index >= 0 && index < current.length) {
       setAuthoredSegments([...current.slice(0, index), ...current.slice(index + 1)]);
+      pushHistory();
     }
   }
 
   function hideSuggested(index) {
     setHiddenSuggestions(new Set([...hiddenSuggestions(), index]));
+    pushHistory();
   }
 
   function clearClaimed() {
     setClaimed(new Set());
     setHiddenSuggestions(new Set());
+    pushHistory();
   }
 
   function loadMicroEdits(microEdits) {
@@ -163,6 +214,10 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
 
     setAuthoredSegments(scaledAuthored);
     setHiddenSuggestions(new Set(microEdits.hiddenSuggestedIndices));
+    
+    // Reset history when loading micro edits (e.g. from preset)
+    setHistory([{ authored: scaledAuthored, hidden: new Set(microEdits.hiddenSuggestedIndices) }]);
+    setHistoryIndex(0);
   }
 
   return {
@@ -170,6 +225,8 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
     hiddenSuggestions,
     proportionalGrid, scaledAxes, diagnostics,
     setSuggestion, snapEndpoint, claimSegment, addSegment, moveEndpoint, removeSegment, setPreviewSegment,
-    hideSuggested, clearClaimed, loadMicroEdits
+    hideSuggested, clearClaimed, loadMicroEdits, pushHistory, undo, redo,
+    canUndo: () => historyIndex() > 0,
+    canRedo: () => historyIndex() < history().length - 1
   };
 }

@@ -316,6 +316,8 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
       if (vec2.dist(drag.startPoint, snap.point) > 4) {
         editor.addSegment(drag.startPoint, snap.point);
       }
+    } else if (drag.type === 'endpoint') {
+      editor.pushHistory();
     }
     setDragState(null);
     editor.setPreviewSegment(null);

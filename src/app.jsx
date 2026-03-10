@@ -149,6 +149,28 @@ export default function App() {
       showInterlace,
       contradictions: () => woven().contradictions,
     });
+
+    const handleKeyDown = (e) => {
+      const isZ = e.key.toLowerCase() === 'z';
+      const isY = e.key.toLowerCase() === 'y';
+      const isMod = e.ctrlKey || e.metaKey;
+      const isShift = e.shiftKey;
+
+      if (isMod && isZ) {
+        e.preventDefault();
+        if (isShift) {
+          stampEditor().redo();
+        } else {
+          stampEditor().undo();
+        }
+      } else if (isMod && isY) {
+        e.preventDefault();
+        stampEditor().redo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   });
 
   const applyPreset = (preset) => {

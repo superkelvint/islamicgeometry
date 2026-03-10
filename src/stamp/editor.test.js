@@ -245,5 +245,73 @@ describe('Stamp Editor', () => {
       dispose();
     }));
   });
+
+  describe('Undo/Redo', () => {
+    test('adding a segment can be undone and redone', () => createRoot(dispose => {
+      const editor = setupEditor();
+      editor.addSegment({ x: 10, y: 10 }, { x: 50, y: 50 });
+      expect(editor.authoredSegments().length).toBe(1);
+      
+      editor.undo();
+      expect(editor.authoredSegments().length).toBe(0);
+      
+      editor.redo();
+      expect(editor.authoredSegments().length).toBe(1);
+      dispose();
+    }));
+
+    test('claiming and hiding suggestions can be undone', () => createRoot(dispose => {
+      const editor = setupEditor();
+      editor.setSuggestion([{ start: { x: 10, y: 10 }, end: { x: 20, y: 10 } }]);
+      
+      editor.claimSegment(0);
+      expect(editor.authoredSegments().length).toBe(1);
+      
+      editor.hideSuggested(0);
+      expect(editor.hiddenSuggestions().has(0)).toBe(true);
+      
+      editor.undo(); // Undo hide
+      expect(editor.hiddenSuggestions().size).toBe(0);
+      expect(editor.authoredSegments().length).toBe(1);
+      
+      editor.undo(); // Undo claim
+      expect(editor.authoredSegments().length).toBe(0);
+      dispose();
+    }));
+
+    test('history works with manual pushHistory (simulating move)', () => createRoot(dispose => {
+      const editor = setupEditor();
+      editor.addSegment({ x: 10, y: 10 }, { x: 50, y: 50 });
+      const initialEnd = editor.authoredSegments()[0].end;
+      
+      // Simulate move (moveEndpoint doesn't push to history automatically to avoid flooding)
+      const snapResult = editor.moveEndpoint(0, 'end', { x: 60, y: 60 });
+      editor.pushHistory();
+      
+      expect(editor.authoredSegments()[0].end).toEqual(snapResult.point);
+      
+      editor.undo();
+      expect(editor.authoredSegments()[0].end).toEqual(initialEnd);
+      
+      editor.redo();
+      expect(editor.authoredSegments()[0].end).toEqual(snapResult.point);
+      dispose();
+    }));
+
+    test('canUndo and canRedo report correctly', () => createRoot(dispose => {
+      const editor = setupEditor();
+      expect(editor.canUndo()).toBe(false);
+      expect(editor.canRedo()).toBe(false);
+      
+      editor.addSegment({ x: 10, y: 10 }, { x: 50, y: 50 });
+      expect(editor.canUndo()).toBe(true);
+      expect(editor.canRedo()).toBe(false);
+      
+      editor.undo();
+      expect(editor.canUndo()).toBe(false);
+      expect(editor.canRedo()).toBe(true);
+      dispose();
+    }));
+  });
 });
 
