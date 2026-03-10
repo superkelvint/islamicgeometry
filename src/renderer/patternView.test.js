@@ -29,6 +29,7 @@ describe('patternView', () => {
       save: vi.fn(),
       restore: vi.fn(),
       translate: vi.fn(),
+      scale: vi.fn(),
       strokeStyle: '#000000',
       fillStyle: '#000000',
       lineWidth: 1,

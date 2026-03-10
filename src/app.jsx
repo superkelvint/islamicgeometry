@@ -28,6 +28,7 @@ export default function App() {
   const [method,        setMethod]        = createSignal(savedState.method || DEFAULT_PRESET.method);
   const [showInterlace, setShowInterlace] = createSignal(savedState.showInterlace ?? true);
   const [visibleRatios, setVisibleRatios] = createSignal(new Set(savedState.visibleRatios || []));
+  const [selectedPreset, setPreset]       = createSignal(PRESETS.find(p => p.id === savedState.selectedPresetId) || null);
 
   // ── Hankin parameters ────────────────────────────────────────────
   const [rawAngle,   setRawAngle]   = createSignal(savedState.rawAngle || DEFAULT_PRESET.params.rawAngle || 60);
@@ -54,7 +55,8 @@ export default function App() {
       step: step(),
       innerScale: innerScale(),
       authoredSegments: stampEditor().authoredSegments(),
-      visibleRatios: Array.from(visibleRatios())
+      visibleRatios: Array.from(visibleRatios()),
+      selectedPresetId: selectedPreset()?.id
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   });
@@ -123,6 +125,7 @@ export default function App() {
   });
 
   const applyPreset = (preset) => {
+    setPreset(preset);
     setN(preset.n);
     setMethod(preset.method);
     if (preset.params.rawAngle !== undefined) setRawAngle(preset.params.rawAngle);
@@ -202,17 +205,40 @@ export default function App() {
         {/* Presets */}
         <div>
           <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '6px' }}>Presets</div>
+
+          {/* Selected Preset Info */}
+          <Show when={selectedPreset()}>
+            <div style={{ 
+              background: '#1a1a1a', 
+              border: '1px solid #333', 
+              padding: '10px', 
+              'border-radius': '4px', 
+              'margin-bottom': '12px',
+              'font-size': '11px' 
+            }}>
+              <div style={{ display: 'flex', 'justify-content': 'space-between', 'align-items': 'center', 'margin-bottom': '4px' }}>
+                <span style={{ color: '#c8a04a', 'font-weight': 'bold', 'font-size': '12px' }}>{selectedPreset().name}</span>
+                <span style={{ color: '#888', 'font-style': 'italic' }}>{selectedPreset().tradition}</span>
+              </div>
+              <div style={{ color: '#ccc', 'line-height': '1.4' }}>
+                {selectedPreset().description}
+              </div>
+            </div>
+          </Show>
+
           <div style={{ display: 'grid', 'grid-template-columns': '1fr 1fr', gap: '6px' }}>
             <For each={PRESETS}>
               {p => (
                 <button onClick={() => applyPreset(p)}
                   style={{
-                    background: '#222', color: '#eee', border: '1px solid #444',
+                    background: selectedPreset()?.id === p.id ? '#333' : '#222', 
+                    color: selectedPreset()?.id === p.id ? '#c8a04a' : '#eee', 
+                    border: selectedPreset()?.id === p.id ? '1px solid #c8a04a' : '1px solid #444',
                     padding: '6px', 'font-size': '11px', 'border-radius': '4px', cursor: 'pointer',
-                    transition: 'background 0.2s'
+                    transition: 'all 0.2s'
                   }}
-                  onMouseOver={(e) => e.target.style.background = '#333'}
-                  onMouseOut={(e) => e.target.style.background = '#222'}
+                  onMouseOver={(e) => { if (selectedPreset()?.id !== p.id) e.target.style.background = '#333'; }}
+                  onMouseOut={(e) => { if (selectedPreset()?.id !== p.id) e.target.style.background = '#222'; }}
                 >
                   {p.name}
                 </button>
@@ -229,7 +255,7 @@ export default function App() {
               {m => (
                 <label style={{ 'font-size': '12px', display: 'flex', 'align-items': 'center', gap: '4px', cursor: 'pointer' }}>
                   <input type="radio" name="method" value={m}
-                    checked={method() === m} onChange={() => setMethod(m)} />
+                    checked={method() === m} onChange={() => { setMethod(m); setPreset(null); }} />
                   {m.charAt(0).toUpperCase() + m.slice(1)}
                 </label>
               )}
@@ -242,31 +268,53 @@ export default function App() {
           <label style={{ 'font-size': '12px' }}>
             Fold Count (n): <span style={{ color: '#c8a04a' }}>{n()}</span>
             <input type="range" min="3" max="12" step="1" value={n()}
-              onInput={e => setN(+e.target.value)} style={{ width: '100%', margin: '4px 0' }} />
+              onInput={e => { setN(+e.target.value); setPreset(null); }} style={{ width: '100%', margin: '4px 0' }} />
           </label>
 
           {/* Hankin controls */}
           <Show when={method() === 'hankin'}>
-            <label style={{ 'font-size': '12px' }}>
+            <div style={{ 'font-size': '12px', 'margin-bottom': '8px' }}>
               Contact Angle: <span style={{ color: '#c8a04a' }}>{contactAngle.value().toFixed(1)}°</span>
-              <input type="range"
-                min={contactAngle.minAngle()} max={contactAngle.maxAngle()} step="0.5"
-                value={contactAngle.value()} onInput={e => setRawAngle(+e.target.value)}
-                style={{ width: '100%', margin: '4px 0' }} />
-            </label>
-            <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '4px' }}>
-              <For each={contactAngle.presets()}>
-                {p => (
-                  <button onClick={() => setRawAngle(p.angle)}
+            </div>
+            <div style={{ display: 'grid', 'grid-template-columns': 'repeat(2, 1fr)', gap: '6px' }}>
+              <For each={contactAngle.validAngles()}>
+                {item => (
+                  <button 
+                    onClick={() => { setRawAngle(item.angle); setPreset(null); }}
                     style={{
-                      background: '#1a1a1a', color: '#aaa', border: '1px solid #333',
-                      padding: '3px 6px', 'font-size': '10px', 'border-radius': '3px', cursor: 'pointer'
-                    }}>
-                    {p.name} ({p.angle}°)
+                      background: Math.abs(contactAngle.value() - item.angle) < 0.1 ? '#c8a04a' : '#222',
+                      color: Math.abs(contactAngle.value() - item.angle) < 0.1 ? '#111' : '#eee',
+                      border: '1px solid #444',
+                      padding: '8px 4px',
+                      'font-size': '11px',
+                      'border-radius': '4px',
+                      cursor: 'pointer',
+                      'text-align': 'center'
+                    }}
+                  >
+                    <div style={{ 'font-weight': 'bold' }}>{item.angle.toFixed(1)}°</div>
+                    <div style={{ 'font-size': '9px', opacity: 0.7 }}>{item.label}</div>
                   </button>
                 )}
               </For>
             </div>
+            
+            <Show when={contactAngle.presets().length > 0}>
+              <div style={{ 'font-size': '11px', color: '#888', 'margin-top': '8px', 'margin-bottom': '4px' }}>Historical Presets</div>
+              <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '4px' }}>
+                <For each={contactAngle.presets()}>
+                  {p => (
+                    <button onClick={() => { setRawAngle(p.angle); setPreset(null); }}
+                      style={{
+                        background: '#1a1a1a', color: '#aaa', border: '1px solid #333',
+                        padding: '4px 8px', 'font-size': '10px', 'border-radius': '3px', cursor: 'pointer'
+                      }}>
+                      {p.name} ({p.angle}°)
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
           </Show>
 
           {/* Circle controls */}
@@ -274,7 +322,7 @@ export default function App() {
             <label style={{ 'font-size': '12px' }}>
               Star Step (k): <span style={{ color: '#c8a04a' }}>{step()}</span> — {'{' + n() + '/' + step() + '}'}
               <input type="range" min="1" max={Math.floor(n() / 2) - 1} step="1"
-                value={step()} onInput={e => setStep(+e.target.value)}
+                value={step()} onInput={e => { setStep(+e.target.value); setPreset(null); }}
                 style={{ width: '100%', margin: '4px 0' }} />
             </label>
           </Show>
@@ -285,9 +333,9 @@ export default function App() {
               Inner Rosette Radius: <span style={{ color: '#c8a04a' }}>{innerScale()?.toFixed(2) ?? 'canonical'}</span>
               <input type="range" min="0.3" max="0.99" step="0.01"
                 value={innerScale() ?? innerRadius() / framework.inscribedRadius()}
-                onInput={e => setInnerScale(+e.target.value)}
+                onInput={e => { setInnerScale(+e.target.value); setPreset(null); }}
                 style={{ width: '100%', margin: '4px 0' }} />
-              <button onClick={() => setInnerScale(null)}
+              <button onClick={() => { setInnerScale(null); setPreset(null); }}
                 style={{
                   background: '#222', color: '#aaa', border: '1px solid #444',
                   padding: '4px 8px', 'font-size': '10px', 'border-radius': '4px',

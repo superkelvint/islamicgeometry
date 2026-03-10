@@ -87,6 +87,5 @@ export function attachPatternView(canvas, signals) {
     }
 
     ctx.restore();
-    ctx.restore();
   });
 }

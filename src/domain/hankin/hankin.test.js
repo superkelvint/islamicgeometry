@@ -63,18 +63,32 @@ describe('Hankin Path Integration', () => {
     });
   });
 
-  test('clamping contact angle to max valid value', () => {
+  test('snapping contact angle to discrete multiples of 180/n', () => {
     createRoot((dispose) => {
-      const [n] = createSignal(6); // Hexagon
+      const [n] = createSignal(10); // Decagon
       const [scale] = createSignal(100);
-      const [rawAngle] = createSignal(90); // Too steep
+      const [rawAngle, setRawAngle] = createSignal(70); // Close to 72 (4 * 18)
       
       const framework = createFramework(n, scale);
       const contactAngle = createContactAngle(rawAngle, framework);
       
-      // Max angle for hexagon (n=6) is (1 - 2/6) * 90 = 60 degrees
-      expect(contactAngle.maxAngle()).toBeCloseTo(60);
-      expect(contactAngle.value()).toBeCloseTo(60);
+      // Valid angles for n=10: 18, 36, 54, 72
+      expect(contactAngle.validAngles().length).toBe(4);
+      expect(contactAngle.validAngles()[0].angle).toBe(18);
+      expect(contactAngle.validAngles()[1].angle).toBe(36);
+      expect(contactAngle.validAngles()[2].angle).toBe(54);
+      expect(contactAngle.validAngles()[3].angle).toBe(72);
+      
+      // 70 should snap to 72
+      expect(contactAngle.value()).toBe(72);
+      
+      // 50 should snap to 54
+      setRawAngle(50);
+      expect(contactAngle.value()).toBe(54);
+      
+      // 20 should snap to 18
+      setRawAngle(20);
+      expect(contactAngle.value()).toBe(18);
       
       dispose();
     });

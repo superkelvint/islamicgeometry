@@ -2,9 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { attachStampView } from './stampView.js';
 
 // Mock solid-js
-vi.mock('solid-js', () => ({
-  createEffect: vi.fn(fn => fn()), // Run immediately for simple testing
-}));
+vi.mock('solid-js', async () => {
+  const actual = await vi.importActual('solid-js');
+  return {
+    ...actual,
+    createEffect: vi.fn(fn => fn()),
+  };
+});
 
 // Mock window
 global.window = {
@@ -30,6 +34,7 @@ describe('attachStampView', () => {
       arc: vi.fn(),
       clip: vi.fn(),
       setLineDash: vi.fn(),
+      scale: vi.fn(),
       fillRect: vi.fn(),
       fillText: vi.fn(),
     };
@@ -65,7 +70,7 @@ describe('attachStampView', () => {
   });
 
   it('initializes and renders fundamental domain', () => {
-    attachStampView(canvas, stampEditor, wallpaperGroup, scale);
+    attachStampView(canvas, () => stampEditor, () => wallpaperGroup, scale);
 
     expect(canvas.getContext).toHaveBeenCalledWith('2d');
     expect(ctx.clearRect).toHaveBeenCalled();
@@ -75,7 +80,7 @@ describe('attachStampView', () => {
   });
 
   it('adds event listeners on attachment', () => {
-    attachStampView(canvas, stampEditor, wallpaperGroup, scale);
+    attachStampView(canvas, () => stampEditor, () => wallpaperGroup, scale);
 
     expect(canvas.addEventListener).toHaveBeenCalledWith('mousedown', expect.any(Function));
   });
@@ -85,7 +90,7 @@ describe('attachStampView', () => {
       { start: { x: 10, y: 10 }, end: { x: 20, y: 20 } }
     ]);
 
-    attachStampView(canvas, stampEditor, wallpaperGroup, scale);
+    attachStampView(canvas, () => stampEditor, () => wallpaperGroup, scale);
 
     // Verify stroke was called for the segment
     expect(ctx.stroke).toHaveBeenCalled();
@@ -96,7 +101,7 @@ describe('attachStampView', () => {
       { point: { x: 5, y: 5 }, type: 'T-junction' }
     ]);
 
-    attachStampView(canvas, stampEditor, wallpaperGroup, scale);
+    attachStampView(canvas, () => stampEditor, () => wallpaperGroup, scale);
 
     expect(ctx.strokeStyle).toBe('#ff6b00');
     expect(ctx.arc).toHaveBeenCalledWith(5, 5, 6, 0, Math.PI * 2);

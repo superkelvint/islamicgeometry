@@ -1,54 +1,289 @@
 /**
  * Registry of named presets for the Islamic Geometry Engine.
+ *
+ * Organized by regional tradition. Each preset is a named (framework, method,
+ * params) triple that pre-populates the stamp with a historically grounded
+ * starting suggestion.
  */
 export const PRESETS = [
+
+  // ── 4-Fold (Kufic / Rectilinear) ──────────────────────────────────────────
+
   {
-    id: 'hex-star',
-    name: 'Hexagonal Star (Default)',
+    id: 'square-kufic',
+    name: 'Square Kufic Lattice',
+    tradition: 'Universal (Kufic)',
+    description: 'Four-fold rectilinear lattice. At 45° contact, the rays are perfectly horizontal and vertical, creating interlocking rectangular meanders suited to pseudo-Kufic inscriptions.',
+    n: 4,
+    method: 'hankin',
+    params: { rawAngle: 45 },
+  },
+  {
+    id: 'cross-star-4',
+    name: 'Cross-Star 4-fold',
+    tradition: 'Anatolian / Turkish',
+    description: 'Four-fold at 67.5° creates a crisp cross-and-octagram motif. Found in Anatolian Seljuk stone banding and Central Asian brick ornament.',
+    n: 4,
+    method: 'hankin',
+    params: { rawAngle: 67.5 },
+  },
+
+  // ── 5-Fold (Pentagonal) ───────────────────────────────────────────────────
+
+  {
+    id: 'pentagonal-star',
+    name: 'Pentagonal Star',
+    tradition: 'Persian / Moroccan',
+    description: 'Five-fold symmetry is rare in Islamic geometric art because a pentagon does not tile by translation. Used in isolated medallion contexts. At 54° the star arms are perfectly proportioned to the pentagram.',
+    n: 5,
+    method: 'hankin',
+    params: { rawAngle: 54 },
+  },
+
+  // ── 6-Fold (Hexagonal) ────────────────────────────────────────────────────
+
+  {
+    id: 'persian-girih-6',
+    name: 'Acute 6-Fold (Girih)',
+    tradition: 'Persian / Timurid',
+    description: 'An unusually tight 30° contact angle produces acute, arrow-like petals. Common in Persian plasterwork and complex Girih strapwork.',
     n: 6,
     method: 'hankin',
-    params: {
-      rawAngle: 60,
-    }
+    params: { rawAngle: 30 },
+  },
+  {
+    id: 'abbasid-fatimid-6',
+    name: 'Early Open Hexagon',
+    tradition: 'Abbasid / Fatimid',
+    description: 'Open-form 6-fold pattern at 45°. One of the earliest Islamic geometric types; found in Umayyad/Abbasid stucco and Fatimid carved wood mihrab panels.',
+    n: 6,
+    method: 'hankin',
+    params: { rawAngle: 45 },
+  },
+  {
+    id: 'hex-star-universal',
+    name: 'Classic Hexagram',
+    tradition: 'Universal',
+    description: 'The six-pointed star found in every tradition from Morocco to Mughal India. At 60°, it creates a mathematically perfect harmonic baseline.',
+    n: 6,
+    method: 'hankin',
+    params: { rawAngle: 60 },
+  },
+  {
+    id: 'ottoman-persian-tight-6',
+    name: 'Tight Hexagon',
+    tradition: 'Ottoman / Safavid',
+    description: 'High contact angle (75°) produces a compressed star with wide, flat-topped negative hexagons. Common in Timurid stucco and Ottoman wooden mosque ceilings.',
+    n: 6,
+    method: 'hankin',
+    params: { rawAngle: 75 },
+  },
+
+  // ── 8-Fold (Octagonal) ────────────────────────────────────────────────────
+
+  {
+    id: 'khatem-suleiman',
+    name: 'Seal of Solomon',
+    tradition: 'Universal',
+    description: 'A tight 45° contact angle generates the classic "Seal of Solomon" motif—two overlapping squares forming an acute 8-pointed star.',
+    n: 8,
+    method: 'hankin',
+    params: { rawAngle: 45 },
+  },
+  {
+    id: 'abbasid-8',
+    name: 'Abbasid 8-fold (Samarra)',
+    tradition: 'Abbasid (Iraq)',
+    description: 'Early Islamic 8-fold at a shallow contact angle (52.5°). The open, angular form reflects the stucco ornament of the Samarra palace complex (9th century).',
+    n: 8,
+    method: 'hankin',
+    params: { rawAngle: 52.5 },
+  },
+  {
+    id: 'cordovan-seljuk-8',
+    name: 'Medium 8-fold Open',
+    tradition: 'Umayyad / Seljuk',
+    description: 'A 60° contact angle occupies the middle of the design space. Found in Umayyad-era ornament from Córdoba and Anatolian stone portal carving.',
+    n: 8,
+    method: 'hankin',
+    params: { rawAngle: 60 },
+  },
+  {
+    id: 'alhambra-mamluk-8',
+    name: 'Canonical 8-fold Star',
+    tradition: 'Nasrid / Mamluk',
+    description: 'The defining pattern of the Alhambra and Damascene woodwork. Eight-pointed stars tile with squares and rhombuses at the precise 67.5° Andalusian angle.',
+    n: 8,
+    method: 'hankin',
+    params: { rawAngle: 67.5 },
+  },
+  {
+    id: 'nasrid-star-8-3',
+    name: 'Nasrid Star {8/3}',
+    tradition: 'Nasrid (Granada)',
+    description: 'Circle-method variant of the Alhambra eight-fold. The {8/3} chord skips three vertices, producing the tighter "spider" star seen in Nasrid carved plaster.',
+    n: 8,
+    method: 'circle',
+    params: { step: 3 },
+  },
+  {
+    id: 'moorish-rosette-8',
+    name: 'Moorish 8-fold Rosette',
+    tradition: 'Moroccan / Andalusian',
+    description: 'An interlaced 8-fold rosette generated by concentric chord families. The signature motif of complex Moorish wooden ceilings (artesonado).',
+    n: 8,
+    method: 'rosette',
+    params: { step: 3, innerScale: null },
+  },
+  {
+    id: 'mughal-zellige-8',
+    name: 'Tight 8-fold Lattice',
+    tradition: 'Mughal / Moroccan',
+    description: 'High contact angle (75°) gives the star arms proportions that tile efficiently in glazed Moroccan zellige, and creates the jewel-like voids of Mughal jali screens.',
+    n: 8,
+    method: 'hankin',
+    params: { rawAngle: 75 },
+  },
+
+  // ── 10-Fold (Decagonal) ───────────────────────────────────────────────────
+
+  {
+    id: 'moroccan-10-tight',
+    name: 'Moroccan 10-fold Tight',
+    tradition: 'Merenid (Morocco)',
+    description: 'Tighter 10-fold variant common in Moroccan carved plaster (tadelakt). The low contact angle (45°) produces elongated kite-shaped interstices.',
+    n: 10,
+    method: 'hankin',
+    params: { rawAngle: 45 },
+  },
+  {
+    id: 'mamluk-seljuk-acute-10',
+    name: 'Acute 10-fold Star',
+    tradition: 'Mamluk / Seljuk',
+    description: 'Low contact angle (54°) produces acute, blade-like star arms. Found in the Sultan Hassan Mosque minbar, Anatolian wood carving, and bronze inlay.',
+    n: 10,
+    method: 'hankin',
+    params: { rawAngle: 54 },
+  },
+  {
+    id: 'timurid-seljuk-10',
+    name: 'Medium 10-fold Star',
+    tradition: 'Timurid / Seljuk',
+    description: 'Intermediate 10-fold form (63°). A balanced compromise between the tight Mamluk and open Persian stars, seen in Bukhara and Samarkand tilework.',
+    n: 10,
+    method: 'hankin',
+    params: { rawAngle: 63 },
+  },
+  {
+    id: 'persian-classic-10',
+    name: 'Classic 10-fold Decagram',
+    tradition: 'Persian / Safavid',
+    description: 'The standard 72° contact angle ensures the star arms meet at right angles to surrounding Girih pentagons. The backbone of classic Persian geometry.',
+    n: 10,
+    method: 'hankin',
+    params: { rawAngle: 72 },
+  },
+  {
+    id: 'persian-10-open',
+    name: 'Persian Open Decagon',
+    tradition: 'Ilkhanid / Persian',
+    description: 'High contact angle (81°). Wide-armed star with generous negative space. Appears frequently in Iranian muqarnas squinch panels.',
+    n: 10,
+    method: 'hankin',
+    params: { rawAngle: 81 },
+  },
+  {
+    id: 'persian-star-10-circle',
+    name: 'Persian Star {10/3}',
+    tradition: 'Timurid / Safavid',
+    description: 'The canonical 10-fold star from the circle method. Foundation of the Girih tile system.',
+    n: 10,
+    method: 'circle',
+    params: { step: 3 },
+  },
+  {
+    id: 'topkapi-decagram',
+    name: 'Topkapi Compound {10/4}',
+    tradition: 'Timurid / Ottoman',
+    description: 'A wider step ({10/4}) circle construction creates a denser, overlapping geometric core often found in the Topkapi scroll.',
+    n: 10,
+    method: 'circle',
+    params: { step: 4 },
   },
   {
     id: 'mamluk-rosette',
     name: 'Mamluk Rosette {10/3}',
+    tradition: 'Mamluk (Cairo)',
+    description: 'Double-ringed 10-fold rosette. The inner chord ring creates interlocking petals around the central star. Signature form of Mamluk carving.',
     n: 10,
     method: 'rosette',
-    params: {
-      step: 3,
-      rawAngle: 72,
-      innerScale: null, // null = canonical
-    }
+    params: { step: 3, innerScale: null },
   },
-  {
-    id: 'persian-star',
-    name: 'Persian Star {10/3}',
-    n: 10,
-    method: 'circle',
-    params: {
-      step: 3,
-    }
-  },
-  {
-    id: 'andalusian-8',
-    name: 'Andalusian 8-fold',
-    n: 8,
-    method: 'hankin',
-    params: {
-      rawAngle: 67.5,
-    }
-  },
-  {
-    id: 'square-kufic',
-    name: 'Square Kufic Lattice',
-    n: 4,
-    method: 'hankin',
-    params: {
-      rawAngle: 45,
-    }
-  }
-];
 
+  // ── 12-Fold (Dodecagonal) ─────────────────────────────────────────────────
+
+  {
+    id: 'persian-12-acute',
+    name: 'Persian 12-Fold Acute',
+    tradition: 'Persian',
+    description: 'A sharp 45° angle generates deeply spiked stars with large 12-sided polygonal voids.',
+    n: 12,
+    method: 'hankin',
+    params: { rawAngle: 45 },
+  },
+  {
+    id: 'khorasan-12-open',
+    name: 'Khorasan 12-fold Open',
+    tradition: 'Khorasan / Timurid',
+    description: 'More open variant (60°); the star points are elongated and the dodecagonal rings more visible. Found in northeast Persian madrasas.',
+    n: 12,
+    method: 'hankin',
+    params: { rawAngle: 60 },
+  },
+  {
+    id: 'anatolian-fatimid-12',
+    name: 'Medium 12-fold Star',
+    tradition: 'Fatimid / Anatolian Seljuk',
+    description: 'Medium contact angle (67.5°). Characteristic of Fatimid carved stone ornament and the portals of Anatolian caravanserais.',
+    n: 12,
+    method: 'hankin',
+    params: { rawAngle: 67.5 },
+  },
+  {
+    id: 'moroccan-isfahan-12',
+    name: 'Classic 12-fold',
+    tradition: 'Safavid / Marinid',
+    description: 'Classic 12-fold pattern (75°). Produces the radiating star with triangular infill seen in Isfahan mosques and Moroccan Bou Inania zellige.',
+    n: 12,
+    method: 'hankin',
+    params: { rawAngle: 75 },
+  },
+  {
+    id: 'ottoman-12',
+    name: 'Ottoman 12-fold (Iznik)',
+    tradition: 'Ottoman (Turkey)',
+    description: 'Tight 12-fold star (82.5°). The sharp points and thin arms suit the precise geometry of Iznik tile panels and Ottoman wooden ceilings.',
+    n: 12,
+    method: 'hankin',
+    params: { rawAngle: 82.5 },
+  },
+  {
+    id: 'andalusian-12-circle',
+    name: 'Andalusian Star {12/5}',
+    tradition: 'Andalusian / Moorish',
+    description: 'Circle-method 12-fold star skipping 5 vertices. Produces a finely woven, intricate geometric web.',
+    n: 12,
+    method: 'circle',
+    params: { step: 5 },
+  },
+  {
+    id: 'timurid-ottoman-rosette-12',
+    name: 'Imperial Rosette {12/5}',
+    tradition: 'Timurid / Ottoman',
+    description: 'Double-ringed 12-fold rosette. The {12/5} inner chord family creates the characteristic petal ring seen in the Samarkand Shah-i-Zinda complex.',
+    n: 12,
+    method: 'rosette',
+    params: { step: 5, innerScale: null },
+  },
+];
 export const DEFAULT_PRESET = PRESETS[0];
