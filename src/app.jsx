@@ -2,8 +2,7 @@ import { createSignal, createMemo, createEffect, onMount, Show, For } from 'soli
 import { createSnapGrid }           from './geometry/snapGrid.js';
 import { createFramework }          from './domain/hankin/framework.js';
 import { createContactAngle }       from './domain/hankin/contactAngle.js';
-import { createMidpointRays }       from './domain/hankin/midpointRays.js';
-import { createExtendUntil }        from './domain/hankin/extendUntil.js';
+import { createDomainHankin }       from './domain/hankin/domainHankin.js';
 import { createFrameworkCircle }    from './domain/circle/dividedCircle.js';
 import { createChordFamily }        from './domain/circle/chordFamily.js';
 import { canonicalRosetteRatio }    from './domain/circle/concentricCircles.js';
@@ -16,6 +15,7 @@ import { attachStampView }          from './renderer/stampView.js';
 import { attachPatternView }        from './renderer/patternView.js';
 import { PRESETS, DEFAULT_PRESET }  from './presets/index.js';
 import { RATIO_NAMES }             from './stamp/proportions.js';
+import { mapToDomain }             from './domain/shared/motifToDomain.js';
 
 export default function App() {
   // ── Persistence ──────────────────────────────────────────────────
@@ -78,8 +78,7 @@ export default function App() {
 
   // ── Hankin path ──────────────────────────────────────────────────
   const contactAngle   = createContactAngle(rawAngle, framework);
-  const rays           = createMidpointRays(framework, contactAngle);
-  const hankinSegments = createExtendUntil(rays, framework.boundarySegments, snap);
+  const hankinSegments = createDomainHankin(group, contactAngle, scale);
 
   // ── Circle path ──────────────────────────────────────────────────
   const outerCircle = createFrameworkCircle(framework, 1.0);
@@ -98,13 +97,31 @@ export default function App() {
   // ── Feed generators into stamp as suggestions ─────────────────────
   createEffect(() => {
     const editor = stampEditor();
+    const groupDef = group();
+    const frame = framework;
+    let rawSegments = [];
+
     switch (method()) {
-      case 'hankin':  editor.setSuggestion(hankinSegments());         break;
-      case 'circle':  editor.setSuggestion(outerChords.segments());   break;
-      case 'rosette': editor.setSuggestion([
-        ...outerChords.segments(), ...innerChords.segments()
-      ]);                                                              break;
+      case 'hankin':  
+        // Domain-native approach: no mapToDomain needed
+        editor.setSuggestion(hankinSegments());         
+        return;
+
+      case 'circle':  
+        rawSegments = outerChords.segments();   
+        break;
+
+      case 'rosette': 
+        rawSegments = [
+          ...outerChords.segments(), 
+          ...innerChords.segments()
+        ]; 
+        break;
     }
+
+    // Radial constructions (Circle/Rosette) still need the spatial adapter
+    const domainReadySegments = mapToDomain(rawSegments, frame, groupDef);
+    editor.setSuggestion(domainReadySegments);
   });
 
   // ── Downstream pipeline reads from stamp ──────────────────────────

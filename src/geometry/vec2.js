@@ -19,4 +19,24 @@ export const vec2 = {
   angle:       (v)    => Math.atan2(v.y, v.x),
   nearlyEqual: (a, b, eps = 1e-9) =>
     Math.abs(a.x - b.x) < eps && Math.abs(a.y - b.y) < eps,
+
+  heading: (v) => Math.atan2(v.y, v.x),
+
+  /**
+   * Transforms a point from origin space to domain space by aligning 
+   * a source reference vector with a target reference vector.
+   */
+  transformToDomain: (point, sourceRef, targetCenter, targetRef) => {
+    const targetVec = vec2.sub(targetRef, targetCenter);
+    
+    const angleDiff = vec2.heading(targetVec) - vec2.heading(sourceRef);
+    const scaleFactor = vec2.length(targetVec) / vec2.length(sourceRef);
+
+    // 1. Scale the origin-based point
+    const scaled = vec2.scale(point, scaleFactor);
+    // 2. Rotate to match the domain's orientation
+    const rotated = vec2.rotate(scaled, angleDiff);
+    // 3. Translate to the domain's center
+    return vec2.add(rotated, targetCenter);
+  },
 };
