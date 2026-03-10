@@ -142,9 +142,9 @@ export default function App() {
                         'font-size': '11px', border: '1px solid #330' }}>
             <For each={stampEditor().diagnostics()}>
               {d => (
-                <div style={{ color: d.type === 'T-junction' ? '#ff6b00' : '#ff4444',
+                <div style={{ color: d.type === 'T-junction' ? '#ff6b00' : '#d4a017',
                               'margin-bottom': '4px' }}>
-                  ⚠ {d.message}
+                  {d.type === 'T-junction' ? '⚠' : 'ℹ'} {d.message}
                 </div>
               )}
             </For>

@@ -57,11 +57,11 @@ export function validateStamp(segments, axes, scale) {
 
       if (!onAxis && !onEndpoint) {
         diagnostics.push({
-          type:          'open-termination',
+          type:          'warning-open',
           segmentIndex:  i,
           point:         endpoint,
           message:       'Strand terminates in open space. ' +
-                         'Endpoints must land on a symmetry axis or another strand endpoint.',
+                         'This is allowed for artistic patterns, but can cause interlacing issues if it doesn\'t connect to another tile.',
         });
       }
     }

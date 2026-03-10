@@ -33,7 +33,7 @@ describe('validator', () => {
 
     const diagnostics = validateStamp(segments, axes, scale);
     
-    const openTerminations = diagnostics.filter(d => d.type === 'open-termination');
+    const openTerminations = diagnostics.filter(d => d.type === 'warning-open');
     expect(openTerminations.length).toBeGreaterThan(0); // Should be 2 (one for each endpoint)
     expect(openTerminations[0].segmentIndex).toBe(0);
   });

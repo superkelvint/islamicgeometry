@@ -21,7 +21,7 @@ import { vec2 }         from '../geometry/vec2.js';
  */
 export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale) {
   const ctx = canvas.getContext('2d');
-  let dragState = null; // { type: 'endpoint'|'new', segIndex, endpointKey, currentPoint, snapResult }
+  const [dragState, setDragState] = createSignal(null); // { type: 'endpoint'|'new', segIndex, endpointKey, currentPoint, snapResult }
   const [hoverState, setHoverState] = createSignal(null);
 
   // ── Render ─────────────────────────────────────────────────────────
@@ -33,6 +33,7 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     const grid         = editor.proportionalGrid();
     const diagnostics  = editor.diagnostics();
     const s            = scale();
+    const drag         = dragState();
 
     const dpr = window.devicePixelRatio || 1;
     const logicalWidth = canvas.clientWidth || 320;
@@ -133,23 +134,23 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     }
 
     // 8. Drag state: snap label and current drag line
-    if (dragState) {
-        if (dragState.type === 'new') {
+    if (drag) {
+        if (drag.type === 'new') {
             ctx.strokeStyle = '#c8a04a';
             ctx.lineWidth = 2;
             ctx.setLineDash([2, 4]);
             ctx.beginPath();
-            ctx.moveTo(dragState.startPoint.x, dragState.startPoint.y);
-            ctx.lineTo(dragState.currentPoint.x, dragState.currentPoint.y);
+            ctx.moveTo(drag.startPoint.x, drag.startPoint.y);
+            ctx.lineTo(drag.currentPoint.x, drag.currentPoint.y);
             ctx.stroke();
             ctx.setLineDash([]);
         }
 
-        if (dragState.snapResult?.label) {
-            const p = dragState.snapResult.point;
+        if (drag.snapResult?.label) {
+            const p = drag.snapResult.point;
             ctx.fillStyle = 'rgba(255,255,255,0.9)';
             ctx.font      = '11px monospace';
-            ctx.fillText(dragState.snapResult.label, p.x + 8, p.y - 8);
+            ctx.fillText(drag.snapResult.label, p.x + 8, p.y - 8);
             
             // Highlight snap point
             ctx.beginPath();
@@ -214,7 +215,7 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     for (let i = 0; i < authored.length; i++) {
       for (const key of ['start', 'end']) {
         if (vec2.dist(pt, authored[i][key]) < 8) {
-          dragState = { type: 'endpoint', segIndex: i, endpointKey: key };
+          setDragState({ type: 'endpoint', segIndex: i, endpointKey: key });
           return;
         }
       }
@@ -235,29 +236,31 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
             const newIndex = newAuthored.length - 1;
             // Decide which endpoint is closer to start dragging
             const key = dstart < dend ? 'start' : 'end';
-            dragState = { type: 'endpoint', segIndex: newIndex, endpointKey: key };
+            setDragState({ type: 'endpoint', segIndex: newIndex, endpointKey: key });
             return;
         }
     }
 
     // 3. Otherwise: start a new segment
     const snap = editor.snapEndpoint(pt);
-    dragState = { type: 'new', startPoint: snap.point, currentPoint: snap.point, snapResult: snap };
+    setDragState({ type: 'new', startPoint: snap.point, currentPoint: snap.point, snapResult: snap });
+    editor.setPreviewSegment({ start: snap.point, end: snap.point, authored: true, role: 'motif' });
   };
 
   const onMouseMove = e => {
     const pt = canvasPoint(e);
     const editor = getStampEditor();
+    const drag = dragState();
 
-    if (dragState?.type === 'endpoint') {
+    if (drag?.type === 'endpoint') {
       const snapResult = editor.moveEndpoint(
-        dragState.segIndex, dragState.endpointKey, pt
+        drag.segIndex, drag.endpointKey, pt
       );
-      dragState.snapResult = snapResult;
-    } else if (dragState?.type === 'new') {
+      setDragState({ ...drag, snapResult });
+    } else if (drag?.type === 'new') {
       const snapResult    = editor.snapEndpoint(pt);
-      dragState.currentPoint = snapResult.point;
-      dragState.snapResult   = snapResult;
+      setDragState({ ...drag, currentPoint: snapResult.point, snapResult });
+      editor.setPreviewSegment({ start: drag.startPoint, end: snapResult.point, authored: true, role: 'motif' });
     } else {
       // Not dragging. Check for hover over authored segments for deletion.
       let foundHover = null;
@@ -279,25 +282,18 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
   };
 
   const onMouseUp = e => {
-    if (!dragState) return;
+    const drag = dragState();
+    if (!drag) return;
     const editor = getStampEditor();
-    if (dragState.type === 'new') {
+    if (drag.type === 'new') {
       const pt   = canvasPoint(e);
       const snap = editor.snapEndpoint(pt);
-      if (vec2.dist(dragState.startPoint, snap.point) > 4) {
-        editor.addSegment(dragState.startPoint, snap.point);
+      if (vec2.dist(drag.startPoint, snap.point) > 4) {
+        editor.addSegment(drag.startPoint, snap.point);
       }
     }
-    dragState = null;
-    // Trigger a re-render to clear the drag line/snap label
-    // Since we are in an effect that depends on signals, we might need a dummy signal
-    // but usually setting authoredSegments or suggestedSegments triggers it.
-    // If no change happened, we might just want to clear manually or have the effect
-    // depend on a "render version" signal if needed.
-    // Actually, dragState is local, so we need to trigger re-render if it changes.
-    // Let's use a local signal for dragState if we want it to be perfectly reactive,
-    // or just rely on the next signal update.
-    // For now, let's assume moving or adding triggers it.
+    setDragState(null);
+    editor.setPreviewSegment(null);
   };
 
   const onKeyDown = e => {

@@ -16,6 +16,7 @@ export function createStampEditor(wallpaperGroup, scale) {
   const [suggestedSegments, setSuggestedSegments] = createSignal([]);
   const [authoredSegments,  setAuthoredSegments]  = createSignal([]);
   const [claimed,           setClaimed]           = createSignal(new Set());
+  const [previewSegment,    setPreviewSegment]    = createSignal(null);
 
   const proportionalGrid = createMemo(() =>
     buildProportionalGrid({
@@ -37,9 +38,11 @@ export function createStampEditor(wallpaperGroup, scale) {
   const activeSegments = createMemo(() => {
     const s = suggestedSegments();
     const c = claimed();
+    const previews = previewSegment() ? [previewSegment()] : [];
     return [
       ...authoredSegments(),
       ...s.filter((_, i) => !c.has(i)),
+      ...previews,
     ];
   });
 
@@ -131,8 +134,8 @@ export function createStampEditor(wallpaperGroup, scale) {
   }
 
   return {
-    suggestedSegments, authoredSegments, activeSegments, claimed,
+    suggestedSegments, authoredSegments, activeSegments, claimed, previewSegment,
     proportionalGrid, scaledAxes, diagnostics,
-    setSuggestion, snapEndpoint, claimSegment, addSegment, moveEndpoint, removeSegment
+    setSuggestion, snapEndpoint, claimSegment, addSegment, moveEndpoint, removeSegment, setPreviewSegment
   };
 }
