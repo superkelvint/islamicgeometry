@@ -63,32 +63,43 @@ describe('Hankin Path Integration', () => {
     });
   });
 
-  test('snapping contact angle to discrete multiples of 180/n', () => {
+  test('snapping contact angle to discrete multiples and historical presets', () => {
     createRoot((dispose) => {
       const [n] = createSignal(10); // Decagon
       const [scale] = createSignal(100);
-      const [rawAngle, setRawAngle] = createSignal(70); // Close to 72 (4 * 18)
+      const [rawAngle, setRawAngle] = createSignal(70); 
       
       const framework = createFramework(n, scale);
       const contactAngle = createContactAngle(rawAngle, framework);
       
-      // Valid angles for n=10: 18, 36, 54, 72
-      expect(contactAngle.validAngles().length).toBe(4);
-      expect(contactAngle.validAngles()[0].angle).toBe(18);
-      expect(contactAngle.validAngles()[1].angle).toBe(36);
-      expect(contactAngle.validAngles()[2].angle).toBe(54);
-      expect(contactAngle.validAngles()[3].angle).toBe(72);
+      // Multiples for n=10: 18, 36, 54, 72
+      // Presets for n=10: 45, 54, 63, 72, 81
+      // Unified: 18, 36, 45, 54, 63, 72, 81
+      expect(contactAngle.validAngles().length).toBe(7);
+      
+      const angles = contactAngle.validAngles().map(v => v.angle);
+      expect(angles).toContain(18);
+      expect(angles).toContain(36);
+      expect(angles).toContain(45);
+      expect(angles).toContain(54);
+      expect(angles).toContain(63);
+      expect(angles).toContain(72);
+      expect(angles).toContain(81);
       
       // 70 should snap to 72
       expect(contactAngle.value()).toBe(72);
       
-      // 50 should snap to 54
-      setRawAngle(50);
-      expect(contactAngle.value()).toBe(54);
+      // 47 should snap to 45 (historical preset)
+      setRawAngle(47);
+      expect(contactAngle.value()).toBe(45);
+
+      // 61 should snap to 63 (historical preset)
+      setRawAngle(61);
+      expect(contactAngle.value()).toBe(63);
       
-      // 20 should snap to 18
-      setRawAngle(20);
-      expect(contactAngle.value()).toBe(18);
+      // 80 should snap to 81
+      setRawAngle(80);
+      expect(contactAngle.value()).toBe(81);
       
       dispose();
     });

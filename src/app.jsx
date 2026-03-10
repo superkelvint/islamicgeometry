@@ -37,9 +37,18 @@ export default function App() {
   const [step,       setStep]       = createSignal(savedState.step || DEFAULT_PRESET.params.step || 3);
   const [innerScale, setInnerScale] = createSignal(savedState.innerScale ?? DEFAULT_PRESET.params.innerScale ?? null);
 
-  // ── Framework and wallpaper group ────────────────────────────────
   const framework = createFramework(n, scale);
   const group     = createMemo(() => groupForFold(n()));
+
+  // ── Grouped Presets for UI ───────────────────────────────────────
+  const groupedPresets = createMemo(() => {
+    const groups = {};
+    PRESETS.forEach(p => {
+      if (!groups[p.n]) groups[p.n] = [];
+      groups[p.n].push(p);
+    });
+    return Object.entries(groups).sort(([a], [b]) => Number(a) - Number(b));
+  });
 
   // ── Stamp editor ─────────────────────────────────────────────────
   const stampEditor = createMemo(() => createStampEditor(group(), scale, savedState.authoredSegments || []));
@@ -226,22 +235,34 @@ export default function App() {
             </div>
           </Show>
 
-          <div style={{ display: 'grid', 'grid-template-columns': '1fr 1fr', gap: '6px' }}>
-            <For each={PRESETS}>
-              {p => (
-                <button onClick={() => applyPreset(p)}
-                  style={{
-                    background: selectedPreset()?.id === p.id ? '#333' : '#222', 
-                    color: selectedPreset()?.id === p.id ? '#c8a04a' : '#eee', 
-                    border: selectedPreset()?.id === p.id ? '1px solid #c8a04a' : '1px solid #444',
-                    padding: '6px', 'font-size': '11px', 'border-radius': '4px', cursor: 'pointer',
-                    transition: 'all 0.2s'
-                  }}
-                  onMouseOver={(e) => { if (selectedPreset()?.id !== p.id) e.target.style.background = '#333'; }}
-                  onMouseOut={(e) => { if (selectedPreset()?.id !== p.id) e.target.style.background = '#222'; }}
-                >
-                  {p.name}
-                </button>
+          <div style={{ display: 'flex', 'flex-direction': 'column', gap: '8px' }}>
+            <For each={groupedPresets()}>
+              {([fold, items]) => (
+                <div>
+                  <div style={{ 'font-size': '10px', color: '#666', 'text-transform': 'uppercase', 'letter-spacing': '0.05em', 'margin-bottom': '4px', 'margin-top': '4px' }}>
+                    {fold}-Fold Symmetry
+                  </div>
+                  <div style={{ display: 'grid', 'grid-template-columns': '1fr 1fr', gap: '6px' }}>
+                    <For each={items}>
+                      {p => (
+                        <button onClick={() => applyPreset(p)}
+                          style={{
+                            background: selectedPreset()?.id === p.id ? '#333' : '#222', 
+                            color: selectedPreset()?.id === p.id ? '#c8a04a' : '#eee', 
+                            border: selectedPreset()?.id === p.id ? '1px solid #c8a04a' : '1px solid #444',
+                            padding: '6px', 'font-size': '11px', 'border-radius': '4px', cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            'text-align': 'left'
+                          }}
+                          onMouseOver={(e) => { if (selectedPreset()?.id !== p.id) e.target.style.background = '#333'; }}
+                          onMouseOut={(e) => { if (selectedPreset()?.id !== p.id) e.target.style.background = '#222'; }}
+                        >
+                          {p.name}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
               )}
             </For>
           </div>
@@ -299,22 +320,6 @@ export default function App() {
               </For>
             </div>
             
-            <Show when={contactAngle.presets().length > 0}>
-              <div style={{ 'font-size': '11px', color: '#888', 'margin-top': '8px', 'margin-bottom': '4px' }}>Historical Presets</div>
-              <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '4px' }}>
-                <For each={contactAngle.presets()}>
-                  {p => (
-                    <button onClick={() => { setRawAngle(p.angle); setPreset(null); }}
-                      style={{
-                        background: '#1a1a1a', color: '#aaa', border: '1px solid #333',
-                        padding: '4px 8px', 'font-size': '10px', 'border-radius': '3px', cursor: 'pointer'
-                      }}>
-                      {p.name} ({p.angle}°)
-                    </button>
-                  )}
-                </For>
-              </div>
-            </Show>
           </Show>
 
           {/* Circle controls */}

@@ -73,10 +73,33 @@ export function createContactAngle(rawAngle, framework) {
     const n = framework.n();
     const base = 180 / n;
     const count = Math.floor(n / 2) - 1;
-    return Array.from({ length: count }, (_, i) => ({
+    
+    // 1. Generate standard geometric multiples
+    const multiples = Array.from({ length: count }, (_, i) => ({
       angle: (i + 1) * base,
       label: `${i + 1} × (180/n)`
     }));
+
+    // 2. Get historical presets for this fold-count
+    const presets = CONTACT_ANGLE_PRESETS[n] || [];
+
+    // 3. Merge them
+    const combined = [...multiples];
+    for (const p of presets) {
+      const existing = combined.find(c => Math.abs(c.angle - p.angle) < 0.1);
+      if (existing) {
+        // Enhance label of existing geometric multiple if it matches a preset
+        existing.label = `${p.name} (${existing.label})`;
+      } else {
+        // Add unique historical angle
+        combined.push({
+          angle: p.angle,
+          label: p.name
+        });
+      }
+    }
+
+    return combined.sort((a, b) => a.angle - b.angle);
   });
 
   const value = createMemo(() => {
@@ -101,6 +124,5 @@ export function createContactAngle(rawAngle, framework) {
   return {
     value,
     validAngles,
-    presets: createMemo(() => CONTACT_ANGLE_PRESETS[framework.n()] || [])
   };
 }
