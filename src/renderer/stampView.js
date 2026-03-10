@@ -76,14 +76,6 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     ctx.lineWidth   = 1;
     ctx.stroke();
 
-    // 3. Set Clip Path for internal elements (grid, axes, suggested, authored)
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(domain[0].x, domain[0].y);
-    domain.slice(1).forEach(v => ctx.lineTo(v.x, v.y));
-    ctx.closePath();
-    ctx.clip();
-
     // 4. Proportional grid
     ctx.fillStyle = 'rgba(200,200,200,0.15)';
     for (const { point } of grid) {
@@ -160,9 +152,6 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
             ctx.stroke();
         }
     }
-
-    // Restore from clip path
-    ctx.restore();
 
     // 9. Diagnostics (Drawn outside clip so icons aren't truncated)
     for (const d of diagnostics) {
