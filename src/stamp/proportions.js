@@ -5,14 +5,14 @@ import { vec2 } from '../geometry/vec2.js';
 // which is the circumradius of the framework polygon.
 
 export const RATIOS = {
-  'φ':       (r) => r * 1.6180339887,   // Golden ratio
-  'φ⁻¹':    (r) => r * 0.6180339887,   // Golden ratio conjugate
-  '√2':      (r) => r * 1.4142135624,
-  '√2/2':    (r) => r * 0.7071067812,
-  '√3':      (r) => r * 1.7320508076,
-  '√3/2':    (r) => r * 0.8660254038,   // Height of equilateral triangle
-  '√5':      (r) => r * 2.2360679775,
-  '(√5-1)/2':(r) => r * 0.6180339887,  // Same as φ⁻¹ — named for clarity
+  'φ':       (r) => r * (1 + Math.sqrt(5)) / 2,
+  'φ⁻¹':    (r) => r * (Math.sqrt(5) - 1) / 2,
+  '√2':      (r) => r * Math.sqrt(2),
+  '√2/2':    (r) => r * Math.sqrt(2) / 2,
+  '√3':      (r) => r * Math.sqrt(3),
+  '√3/2':    (r) => r * Math.sqrt(3) / 2,
+  '√5':      (r) => r * Math.sqrt(5),
+  '(√5-1)/2':(r) => r * (Math.sqrt(5) - 1) / 2,
   '1':       (r) => r,
   '1/2':     (r) => r * 0.5,
 };
@@ -62,18 +62,32 @@ export function buildProportionalGrid(fundamentalDomain, r) {
 
     for (const [name, fn] of Object.entries(RATIOS)) {
       const d = fn(r);
-      if (d > edgeLen) continue;
-      points.push({
-        point:  vec2.add(a, vec2.scale(edgeDir, d)),
-        labels: [name],
-      });
+      // Use epsilon to include endpoints (floating point stability)
+      if (d > edgeLen + 1e-4) continue;
+
+      const p = vec2.add(a, vec2.scale(edgeDir, d));
+      
+      // Deduplicate points that are extremely close
+      let existing = points.find(ep => vec2.dist(ep.point, p) < 1e-4);
+      if (existing) {
+        if (!existing.labels.includes(name)) existing.labels.push(name);
+      } else {
+        points.push({ point: p, labels: [name] });
+      }
     }
   }
 
   // Also add the center of the fundamental domain
   const cx = vertices.reduce((s, v) => s + v.x, 0) / vertices.length;
   const cy = vertices.reduce((s, v) => s + v.y, 0) / vertices.length;
-  points.push({ point: { x: cx, y: cy }, labels: ['center'] });
+  const cp = { x: cx, y: cy };
+  
+  let existingCenter = points.find(ep => vec2.dist(ep.point, cp) < 1e-4);
+  if (existingCenter) {
+    if (!existingCenter.labels.includes('center')) existingCenter.labels.push('center');
+  } else {
+    points.push({ point: cp, labels: ['center'] });
+  }
 
   return points;
 }

@@ -15,6 +15,7 @@ import { groupForFold }             from './wallpaperGroups/index.js';
 import { attachStampView }          from './renderer/stampView.js';
 import { attachPatternView }        from './renderer/patternView.js';
 import { PRESETS, DEFAULT_PRESET }  from './presets/index.js';
+import { RATIO_NAMES }             from './stamp/proportions.js';
 
 export default function App() {
   // ── Persistence ──────────────────────────────────────────────────
@@ -26,6 +27,7 @@ export default function App() {
   const [scale,         setScale]         = createSignal(savedState.scale || 150);
   const [method,        setMethod]        = createSignal(savedState.method || DEFAULT_PRESET.method);
   const [showInterlace, setShowInterlace] = createSignal(savedState.showInterlace ?? true);
+  const [visibleRatios, setVisibleRatios] = createSignal(new Set(savedState.visibleRatios || []));
 
   // ── Hankin parameters ────────────────────────────────────────────
   const [rawAngle,   setRawAngle]   = createSignal(savedState.rawAngle || DEFAULT_PRESET.params.rawAngle || 60);
@@ -51,7 +53,8 @@ export default function App() {
       rawAngle: rawAngle(),
       step: step(),
       innerScale: innerScale(),
-      authoredSegments: stampEditor().authoredSegments()
+      authoredSegments: stampEditor().authoredSegments(),
+      visibleRatios: Array.from(visibleRatios())
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   });
@@ -110,7 +113,7 @@ export default function App() {
   let stampCanvas, patternCanvas;
 
   onMount(() => {
-    attachStampView(stampCanvas, stampEditor, group, scale);
+    attachStampView(stampCanvas, stampEditor, group, scale, visibleRatios);
     attachPatternView(patternCanvas, {
       symmetryField: pattern,
       interlace:     woven,
@@ -154,6 +157,30 @@ export default function App() {
           <span><span style={{ color: 'rgba(100,150,255,0.7)', 'margin-right': '4px' }}>■</span>Suggested</span>
           <span><span style={{ color: '#c8a04a', 'margin-right': '4px' }}>■</span>Authored</span>
         </div>
+
+        {/* Ratio Labels Selectors */}
+        <Show when={stampEditor().proportionalGrid().length > 0}>
+          <div style={{ 'margin-top': '8px' }}>
+            <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '4px' }}>Show Ratio Labels</div>
+            <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '8px' }}>
+              <For each={RATIO_NAMES.filter(r => stampEditor().proportionalGrid().some(p => p.labels.includes(r)))}>
+                {ratio => (
+                  <label style={{ 'font-size': '11px', display: 'flex', 'align-items': 'center', gap: '3px', cursor: 'pointer' }}>
+                    <input type="checkbox" 
+                      checked={visibleRatios().has(ratio)}
+                      onChange={e => {
+                        const next = new Set(visibleRatios());
+                        if (e.target.checked) next.add(ratio);
+                        else next.delete(ratio);
+                        setVisibleRatios(next);
+                      }} />
+                    {ratio}
+                  </label>
+                )}
+              </For>
+            </div>
+          </div>
+        </Show>
 
         {/* Diagnostics */}
         <Show when={stampEditor().diagnostics().length > 0}>

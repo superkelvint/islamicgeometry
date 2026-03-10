@@ -19,7 +19,7 @@ import { vec2 }         from '../geometry/vec2.js';
  *   - Drag endpoint → live snap feedback, pattern view updates in real time
  *   - Hover over authored segment → highlight, show delete option
  */
-export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale) {
+export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale, getVisibleRatios) {
   const ctx = canvas.getContext('2d');
   const [dragState, setDragState] = createSignal(null); // { type: 'endpoint'|'new', segIndex, endpointKey, currentPoint, snapResult }
   const [hoverState, setHoverState] = createSignal(null);
@@ -34,6 +34,7 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     const diagnostics  = editor.diagnostics();
     const s            = scale();
     const drag         = dragState();
+    const visibleRatios = getVisibleRatios ? getVisibleRatios() : new Set();
 
     const dpr = window.devicePixelRatio || 1;
     const logicalWidth = canvas.clientWidth || 320;
@@ -77,11 +78,19 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     ctx.stroke();
 
     // 4. Proportional grid
-    ctx.fillStyle = 'rgba(200,200,200,0.15)';
-    for (const { point } of grid) {
+    for (const { point, labels } of grid) {
+      ctx.fillStyle = 'rgba(200,200,200,0.15)';
       ctx.beginPath();
       ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
       ctx.fill();
+
+      // Labels
+      const labelsToShow = labels.filter(l => visibleRatios.has(l));
+      if (labelsToShow.length > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.font = '10px sans-serif';
+        ctx.fillText(labelsToShow.join(', '), point.x + 4, point.y - 4);
+      }
     }
 
     // 5. Symmetry axes
