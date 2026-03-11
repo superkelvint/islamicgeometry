@@ -1,5 +1,5 @@
 import { createSignal, createMemo, createEffect, onMount, Show, For } from 'solid-js';
-import { render } from 'solid-js/web';
+import { render, Portal } from 'solid-js/web';
 import { createSnapGrid }           from './geometry/snapGrid.js';
 import { createFramework }          from './domain/hankin/framework.js';
 import { createContactAngle }       from './domain/hankin/contactAngle.js';
@@ -298,9 +298,14 @@ export default function App() {
     }).catch(err => {
       console.error('Could not copy text: ', err);
       setToast('Failed to copy');
-      setTimeout(() => setToast(null), 2000);
     });
   };
+
+  const [showBeautyTooltip, setShowBeautyTooltip] = createSignal(false);
+  let beautyTooltipTriggerRef;
+
+  const [showContactTooltip, setShowContactTooltip] = createSignal(false);
+  let contactTooltipTriggerRef;
 
   return (
     <div style={{ display: 'flex', height: '100vh', background: '#111', color: '#eee', 'font-family': 'sans-serif' }}>
@@ -360,16 +365,28 @@ export default function App() {
             <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '6px', 'display': 'flex', 'align-items': 'center', 'gap': '6px' }}>
               <span>Show Ratio Labels</span>
               <div 
-                class="info-tooltip-trigger" 
-                style={{ cursor: 'help', color: '#c8a04a', 'font-size': '12px', 'font-weight': 'bold', 'position': 'relative' }}
+                ref={beautyTooltipTriggerRef}
+                onMouseEnter={() => setShowBeautyTooltip(true)}
+                onMouseLeave={() => setShowBeautyTooltip(false)}
+                style={{ cursor: 'help', color: '#c8a04a', 'font-size': '12px', 'font-weight': 'bold' }}
               >
                 ⓘ
-                <div class="info-tooltip">
-                  <div style={{ 'font-weight': 'bold', 'margin-bottom': '6px', color: '#c8a04a' }}>The Mathematics of Beauty</div>
-                  <div style={{ 'line-height': '1.4', 'font-size': '11px', 'color': '#eee', 'white-space': 'pre-line' }}>
-                    {MATHEMATICS_OF_BEAUTY_TEXT.trim().replace('### The Mathematics of Beauty\n', '')}
-                  </div>
-                </div>
+                <Show when={showBeautyTooltip()}>
+                  <Portal>
+                    <div class="info-tooltip" style={{
+                      display: 'block',
+                      position: 'fixed',
+                      top: beautyTooltipTriggerRef ? `${beautyTooltipTriggerRef.getBoundingClientRect().bottom + 8}px` : '0',
+                      left: beautyTooltipTriggerRef ? `${beautyTooltipTriggerRef.getBoundingClientRect().left}px` : '0',
+                      'z-index': 99999
+                    }}>
+                      <div style={{ 'font-weight': 'bold', 'margin-bottom': '6px', color: '#c8a04a' }}>The Mathematics of Beauty</div>
+                      <div style={{ 'line-height': '1.4', 'font-size': '11px', 'color': '#eee', 'white-space': 'pre-line' }}>
+                        {MATHEMATICS_OF_BEAUTY_TEXT.trim().replace('### The Mathematics of Beauty\n', '')}
+                      </div>
+                    </div>
+                  </Portal>
+                </Show>
               </div>
             </div>
             <div style={{ display: 'flex', 'flex-direction': 'column', gap: '8px' }}>
@@ -535,8 +552,34 @@ export default function App() {
 
           {/* Hankin controls */}
           <Show when={method() === 'hankin'}>
-            <div style={{ 'font-size': '12px', 'margin-bottom': '8px' }}>
-              Contact Angle: <span style={{ color: '#c8a04a' }}>{contactAngle.value().toFixed(1)}°</span>
+            <div style={{ 'font-size': '12px', 'margin-bottom': '8px', display: 'flex', 'align-items': 'center', gap: '6px' }}>
+              <span>Contact Angle: <span style={{ color: '#c8a04a' }}>{contactAngle.value().toFixed(1)}°</span></span>
+              <div 
+                ref={contactTooltipTriggerRef}
+                onMouseEnter={() => setShowContactTooltip(true)}
+                onMouseLeave={() => setShowContactTooltip(false)}
+                style={{ cursor: 'help', color: '#c8a04a', 'font-size': '12px', 'font-weight': 'bold' }}
+              >
+                ⓘ
+                <Show when={showContactTooltip()}>
+                  <Portal>
+                    <div class="info-tooltip" style={{
+                      display: 'block',
+                      position: 'fixed',
+                      top: contactTooltipTriggerRef ? `${contactTooltipTriggerRef.getBoundingClientRect().bottom + 8}px` : '0',
+                      left: contactTooltipTriggerRef ? `${contactTooltipTriggerRef.getBoundingClientRect().left}px` : '0',
+                      'z-index': 99999
+                    }}>
+                      <div style={{ 'font-weight': 'bold', 'margin-bottom': '6px', color: '#c8a04a' }}>What is the Contact Angle?</div>
+                      <div style={{ 'line-height': '1.4', 'font-size': '11px', 'color': '#eee', 'white-space': 'pre-line' }}>
+                        Imagine drawing a line starting from the center of a star's pointed ray. The Contact Angle determines how sharply this line tilts away before it meets the next line to form the woven pattern.
+                        
+                        A smaller angle makes the star "fatter" or tighter. A larger angle makes the star rays longer and more slender.
+                      </div>
+                    </div>
+                  </Portal>
+                </Show>
+              </div>
             </div>
             <div style={{ display: 'grid', 'grid-template-columns': 'repeat(2, 1fr)', gap: '6px' }}>
               <For each={contactAngle.validAngles()}>
