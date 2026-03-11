@@ -1,5 +1,6 @@
 import { createEffect, createSignal, createMemo } from 'solid-js';
 import { vec2 } from '../geometry/vec2.js';
+import { createViewport, calculateDomainCenter, reconcileRes } from './viewport.js';
 
 /**
  * Attach the pattern view renderer to a canvas.
@@ -23,36 +24,26 @@ export function attachPatternView(canvas, signals) {
   const [viewZoom, setViewZoom] = createSignal(1);
   const [viewPan,  setViewPan]  = createSignal({ x: 0, y: 0 });
   const [resizeKey, setResizeKey] = createSignal(0);
-  const memoCenter = createMemo(() => {
+  
+  const memoDomain = createMemo(() => {
     const s = signals.scale();
     const group = signals.group();
-    const domain = group ? group.fundamentalDomain.vertices.map(v =>
+    return group ? group.fundamentalDomain.vertices.map(v =>
       ({ x: v.x * s, y: v.y * s })
     ) : [];
-    
-    let centerX = 0, centerY = 0;
-    if (domain.length > 0) {
-      const minX = Math.min(...domain.map(v => v.x));
-      const maxX = Math.max(...domain.map(v => v.x));
-      const minY = Math.min(...domain.map(v => v.y));
-      const maxY = Math.max(...domain.map(v => v.y));
-      centerX = (minX + maxX) / 2;
-      centerY = (minY + maxY) / 2;
-    }
-    return { centerX, centerY, domain };
+  });
+  
+  const memoCenter = createMemo(() => calculateDomainCenter(memoDomain()));
+
+  const getViewport = () => createViewport(canvas, {
+    zoom: viewZoom(),
+    pan: viewPan(),
+    domainCenter: memoCenter()
   });
 
   createEffect(() => {
     resizeKey(); // Re-trigger HDPI check on window resize
-    const dpr = window.devicePixelRatio || 1;
-    const logicalWidth = canvas.clientWidth || 800;
-    const logicalHeight = canvas.clientHeight || 600;
-
-    if (canvas.width !== logicalWidth * dpr || canvas.height !== logicalHeight * dpr) {
-      canvas.width = logicalWidth * dpr;
-      canvas.height = logicalHeight * dpr;
-      // When size changes, we might need a re-render
-    }
+    reconcileRes(canvas);
 
     const refImageObj = signals.refImageObj;
     const refImage = refImageObj.image();
@@ -76,20 +67,14 @@ export function attachPatternView(canvas, signals) {
     ctx.fillStyle = '#0a0a0a';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 1. Get fundamental domain and bounding box for centering
-    // This MUST match Stamp View's centering logic to keep coordinates consistent.
-    const { centerX, centerY, domain } = memoCenter();
-
-    const vz = viewZoom();
-    const vp = viewPan();
+    const center = memoCenter();
+    const domain = memoDomain();
+    const viewport = getViewport();
 
     ctx.save();
-    ctx.scale(dpr, dpr);
-    // Outer: view pan/zoom (centered on canvas)
-    ctx.translate(logicalWidth / 2 + vp.x, logicalHeight / 2 + vp.y);
-    ctx.scale(vz, vz);
-    // Outer context is now at the view center (which matches domain center by default)
-    // We will apply domain centering (-centerX) ONLY for pattern layers.
+    viewport.applyTransforms(ctx);
+
+    // Context is now in Domain Space (0,0 is the geometry origin).
 
     // 2. Reference Image Layer
     if (refImage) {
@@ -97,9 +82,6 @@ export function attachPatternView(canvas, signals) {
       ctx.globalAlpha = refOpacity;
 
       if (transform && !isAnchoring) {
-        // Move from view-center space to domain-origin space
-        ctx.translate(-centerX, -centerY);
-
         // Apply manual adjustments in domain space
         ctx.translate(refOffset.x, refOffset.y);
         ctx.scale(refScale, refScale);
@@ -111,7 +93,8 @@ export function attachPatternView(canvas, signals) {
         // Translate so Point 1 is at the context origin (which is Pattern Origin)
         ctx.translate(-transform.originX, -transform.originY);
       } else {
-        // Fallback: Stay centered on the view center (domain center)
+        // Fallback: Need to move to domain center first since applyTransforms puts us at geometry origin
+        ctx.translate(center.x, center.y);
         ctx.translate(refOffset.x, refOffset.y);
         ctx.rotate(refRotation);
         ctx.scale(refScale, refScale);
@@ -136,7 +119,6 @@ export function attachPatternView(canvas, signals) {
 
     // 2. Fundamental Domain Overlay (Projected)
     ctx.save();
-    ctx.translate(-centerX, -centerY);
 
     const showDomain = signals.showDomain();
     if (group && showDomain) {
@@ -278,8 +260,8 @@ export function attachPatternView(canvas, signals) {
       }
     }
 
-    ctx.restore(); // domain transform
-    ctx.restore(); // view transform (vz, vp)
+    ctx.restore(); // end fundamental domain overlay
+    ctx.restore(); // end viewport transforms
 
     // Anchoring overlay — drawn in screen space (dpr-scaled only)
     if (isAnchoring) {
@@ -289,24 +271,23 @@ export function attachPatternView(canvas, signals) {
         : 'STEP 2: Click an adjacent star in the lattice direction (Scale/Rotate)';
 
       ctx.save();
-      ctx.scale(dpr, dpr);
+      ctx.scale(viewport.dpr, viewport.dpr);
       // Banner
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(0, 0, logicalWidth, 40);
+      ctx.fillRect(0, 0, viewport.width, 40);
       ctx.fillStyle = '#00ffcc';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(prompt, logicalWidth / 2, 26);
+      ctx.fillText(prompt, viewport.width / 2, 26);
 
       // Crosshair — convert domain mousePos → screen
       const m = mousePos(); // domain-space
-      const screenMx = (m.x - centerX) * vz + logicalWidth  / 2 + vp.x;
-      const screenMy = (m.y - centerY) * vz + logicalHeight / 2 + vp.y;
+      const screenM = viewport.toScreenCoords(m.x, m.y);
       ctx.strokeStyle = 'rgba(0, 255, 204, 0.4)';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(screenMx, 0);            ctx.lineTo(screenMx, logicalHeight); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, screenMy);            ctx.lineTo(logicalWidth, screenMy);  ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(screenM.x, 0);            ctx.lineTo(screenM.x, viewport.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, screenM.y);            ctx.lineTo(viewport.width, screenM.y);  ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     }
@@ -314,19 +295,7 @@ export function attachPatternView(canvas, signals) {
 
 
   function canvasPoint(e) {
-    const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-
-    const { centerX, centerY } = memoCenter();
-    const vz = viewZoom();
-    const vp = viewPan();
-
-    // Invert: domain = (screen - canvasCenter - pan) / zoom + domainCenter
-    return {
-      x: (px - canvas.clientWidth  / 2 - vp.x) / vz + centerX,
-      y: (py - canvas.clientHeight / 2 - vp.y) / vz + centerY,
-    };
+    return getViewport().extractCanvasPoint(e);
   }
 
   const onMouseDown = e => {
@@ -341,41 +310,7 @@ export function attachPatternView(canvas, signals) {
         refImageObj.setAnchors([]);
       }
 
-      const manualOffset = refImageObj.manualOffset();
-      const manualScale = refImageObj.manualScale();
-      const manualRotation = refImageObj.manualRotation();
-      const { centerX, centerY } = memoCenter();
-      const vz = viewZoom();
-      const vp = viewPan();
-
-      // 1. Convert back to "un-zoomed, un-panned" space relative to geometry origin (0,0)
-      let tx = pt.x - manualOffset.x;
-      let ty = pt.y - manualOffset.y;
-
-      // 2. Subtract domain center (where the image is pinned during fallback)
-      tx -= centerX;
-      ty -= centerY;
-
-      const cos = Math.cos(-manualRotation);
-      const sin = Math.sin(-manualRotation);
-      const rx = tx * cos - ty * sin;
-      const ry = tx * sin + ty * cos;
-
-      const sx = rx / manualScale;
-      const sy = ry / manualScale;
-
-      const imgX = sx + (img.width / 2);
-      const imgY = sy + (img.height / 2);
-
-      refImageObj.setAnchors(prev => [...prev, { x: imgX, y: imgY }]);
-
-      if (refImageObj.anchors().length === 2) {
-        refImageObj.setIsAnchoring(false);
-        // Reset manual adjustments after anchoring to prevent jumps/double-scaling
-        refImageObj.setManualOffset({ x: 0, y: 0 });
-        refImageObj.setManualScale(1.0);
-        refImageObj.setManualRotation(0);
-      }
+      refImageObj.addAnchorFromDomainPoint(pt, memoCenter());
       return;
     }
 

@@ -50,6 +50,39 @@ export function createReferenceImage(wallpaperGroup, scale, initialState = {}) {
 
   const [isMovingImage, setIsMovingImage] = createSignal(false);
 
+  function addAnchorFromDomainPoint(pt, domainCenter) {
+    const img = image();
+    if (!img) return;
+
+    let tx = pt.x - manualOffset().x;
+    let ty = pt.y - manualOffset().y;
+
+    tx -= domainCenter.x;
+    ty -= domainCenter.y;
+
+    const rot = -manualRotation();
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const rx = tx * cos - ty * sin;
+    const ry = tx * sin + ty * cos;
+
+    const scaleVal = manualScale();
+    const sx = rx / scaleVal;
+    const sy = ry / scaleVal;
+
+    const imgX = sx + (img.width / 2);
+    const imgY = sy + (img.height / 2);
+
+    setAnchors(prev => [...prev, { x: imgX, y: imgY }]);
+
+    if (anchors().length === 2) {
+      setIsAnchoring(false);
+      setManualOffset({ x: 0, y: 0 });
+      setManualScale(1.0);
+      setManualRotation(0);
+    }
+  }
+
   return {
     image, setImage,
     opacity, setOpacity,
@@ -59,6 +92,7 @@ export function createReferenceImage(wallpaperGroup, scale, initialState = {}) {
     manualOffset, setManualOffset,
     manualScale, setManualScale,
     manualRotation, setManualRotation,
-    anchorTransform
+    anchorTransform,
+    addAnchorFromDomainPoint
   };
 }

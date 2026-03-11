@@ -1,5 +1,6 @@
 import { createEffect, createSignal } from 'solid-js';
 import { vec2 }         from '../geometry/vec2.js';
+import { createViewport, calculateDomainCenter, reconcileRes } from './viewport.js';
 
 /**
  * Attach the stamp view renderer and interaction handlers to a canvas.
@@ -37,37 +38,20 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     const drag         = dragState();
     const visibleRatios = getVisibleRatios ? getVisibleRatios() : new Set();
 
-    const dpr = window.devicePixelRatio || 1;
-    const logicalWidth = canvas.clientWidth || 320;
-    const logicalHeight = canvas.clientHeight || 320;
-
-    if (canvas.width !== logicalWidth * dpr || canvas.height !== logicalHeight * dpr) {
-      canvas.width = logicalWidth * dpr;
-      canvas.height = logicalHeight * dpr;
-    }
-
+    reconcileRes(canvas);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
-    ctx.scale(dpr, dpr);
 
-    // 1. Calculate fundamental domain vertices and bounding box for centering
     const domain = getWallpaperGroup().fundamentalDomain.vertices.map(v =>
       ({ x: v.x * s, y: v.y * s })
     );
-    
-    const minX = Math.min(...domain.map(v => v.x));
-    const maxX = Math.max(...domain.map(v => v.x));
-    const minY = Math.min(...domain.map(v => v.y));
-    const maxY = Math.max(...domain.map(v => v.y));
-    
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
 
-    // Center the stamp in the canvas based on its actual geometry, then apply zoom
-    ctx.save();
-    ctx.translate(logicalWidth / 2, logicalHeight / 2);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-centerX, -centerY);
+    const viewport = createViewport(canvas, {
+      zoom: zoom,
+      domainCenter: calculateDomainCenter(domain)
+    });
+
+    viewport.applyTransforms(ctx);
 
     // 2. Draw Fundamental Domain Background
     ctx.beginPath();
@@ -195,38 +179,18 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
       ctx.stroke();
     }
 
-    ctx.restore(); // Center translate
-    ctx.restore(); // DPR scale
+    ctx.restore(); // Restore base transform
   });
 
   // ── Interaction ────────────────────────────────────────────────────
   function canvasPoint(e) {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    
-    // Physical coordinates relative to canvas top-left
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    
-    // Center point calculation must match the one in render()
     const s = scale();
-    const vertices = getWallpaperGroup().fundamentalDomain.vertices;
-    const domain = vertices.map(v => ({ x: v.x * s, y: v.y * s }));
-    const minX = Math.min(...domain.map(v => v.x));
-    const maxX = Math.max(...domain.map(v => v.x));
-    const minY = Math.min(...domain.map(v => v.y));
-    const maxY = Math.max(...domain.map(v => v.y));
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-
-    const logicalWidth = canvas.clientWidth;
-    const logicalHeight = canvas.clientHeight;
-    const zoom = getZoom ? getZoom() : 1;
-
-    return {
-      x: (px - logicalWidth / 2) / zoom + centerX,
-      y: (py - logicalHeight / 2) / zoom + centerY,
-    };
+    const domain = getWallpaperGroup().fundamentalDomain.vertices.map(v => ({ x: v.x * s, y: v.y * s }));
+    const viewport = createViewport(canvas, {
+      zoom: getZoom ? getZoom() : 1,
+      domainCenter: calculateDomainCenter(domain)
+    });
+    return viewport.extractCanvasPoint(e);
   }
 
   const onMouseDown = e => {
