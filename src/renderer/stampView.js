@@ -81,18 +81,30 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     ctx.stroke();
 
     // 4. Proportional grid
-    for (const { point, labels } of grid) {
+    for (const { point, labels, edgeNormal } of grid) {
+      const labelsToShow = labels.filter(l => visibleRatios.has(l));
+
+      // Notch
+      if (edgeNormal && labelsToShow.length > 0) {
+        ctx.strokeStyle = 'rgba(200,200,200,0.5)';
+        ctx.lineWidth   = 1;
+        ctx.beginPath();
+        const n = vec2.scale(edgeNormal, 4);
+        ctx.moveTo(point.x - n.x, point.y - n.y);
+        ctx.lineTo(point.x + n.x, point.y + n.y);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = 'rgba(200,200,200,0.15)';
       ctx.beginPath();
       ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
       ctx.fill();
 
       // Labels
-      const labelsToShow = labels.filter(l => visibleRatios.has(l));
       if (labelsToShow.length > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.fillStyle = '#fff';
         ctx.font = '10px sans-serif';
-        ctx.fillText(labelsToShow.join(', '), point.x + 4, point.y - 4);
+        ctx.fillText(labelsToShow.join(', '), point.x + 6, point.y - 4);
       }
     }
 

@@ -8,11 +8,14 @@ import { vec2 }                      from '../geometry/vec2.js';
 /**
  * The stamp editor manages the artist's segment authoring within the
  * fundamental domain.
- *
- * @param {object} wallpaperGroup  from WALLPAPER_GROUPS
- * @param {function} scale         signal: framework circumradius
  */
-export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments = [], snappingEnabled = () => true) {
+export function createStampEditor({ 
+  wallpaperGroup, 
+  n, 
+  scale, 
+  initialAuthoredSegments = [], 
+  snappingEnabled = () => true 
+}) {
   const [suggestedSegments, setSuggestedSegments] = createSignal([]);
   const [authoredSegments,  setAuthoredSegments]  = createSignal(initialAuthoredSegments);
   const [claimed,           setClaimed]           = createSignal(new Set());
@@ -72,15 +75,19 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
         x: v.x * scale(),
         y: v.y * scale()
       }))
-    }, scale())
+    }, scale(), n())
   );
 
-  const scaledAxes = createMemo(() =>
-    wallpaperGroup.axes.map(axis => ({
+  const scaledAxes = createMemo(() => {
+    if (!wallpaperGroup || !wallpaperGroup.axes) {
+      console.warn("createStampEditor: wallpaperGroup or axes missing", { wallpaperGroup });
+      return [];
+    }
+    return wallpaperGroup.axes.map(axis => ({
       from: { x: axis.from.x * scale(), y: axis.from.y * scale() },
       to:   { x: axis.to.x   * scale(), y: axis.to.y   * scale() },
-    }))
-  );
+    }));
+  });
 
   const activeSegments = createMemo(() => {
     const s = suggestedSegments();

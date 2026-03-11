@@ -165,17 +165,29 @@ export function attachPatternView(canvas, signals) {
       ctx.setLineDash([]);
 
       // 2b. Proportional Grid points
-      for (const { point, labels } of signals_grid) {
+      for (const { point, labels, edgeNormal } of signals_grid) {
+        const labelsToShow = labels.filter(l => visibleRatios.has(l));
+
+        // Notch
+        if (edgeNormal && labelsToShow.length > 0) {
+          ctx.strokeStyle = 'rgba(200,200,200,0.4)';
+          ctx.lineWidth   = 1;
+          ctx.beginPath();
+          const n = vec2.scale(edgeNormal, 4);
+          ctx.moveTo(point.x - n.x, point.y - n.y);
+          ctx.lineTo(point.x + n.x, point.y + n.y);
+          ctx.stroke();
+        }
+
         ctx.fillStyle = 'rgba(200,200,200,0.2)';
         ctx.beginPath();
         ctx.arc(point.x, point.y, 2, 0, Math.PI * 2);
         ctx.fill();
 
-        const labelsToShow = labels.filter(l => visibleRatios.has(l));
         if (labelsToShow.length > 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.fillStyle = 'rgba(255,255,255,0.6)';
           ctx.font = '9px sans-serif';
-          ctx.fillText(labelsToShow.join(', '), point.x + 4, point.y - 4);
+          ctx.fillText(labelsToShow.join(', '), point.x + 6, point.y - 4);
         }
       }
     }

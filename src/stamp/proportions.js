@@ -7,6 +7,8 @@ import { vec2 } from '../geometry/vec2.js';
 export const RATIOS = {
   'φ':       (r) => r * (1 + Math.sqrt(5)) / 2,
   'φ⁻¹':    (r) => r * (Math.sqrt(5) - 1) / 2,
+  'φ/2':     (r) => r * (1 + Math.sqrt(5)) / 4,
+  'φ⁻¹/2':   (r) => r * (Math.sqrt(5) - 1) / 4,
   '√2':      (r) => r * Math.sqrt(2),
   '√2/2':    (r) => r * Math.sqrt(2) / 2,
   '√3':      (r) => r * Math.sqrt(3),
@@ -14,6 +16,16 @@ export const RATIOS = {
   '√5':      (r) => r * Math.sqrt(5),
   '1':       (r) => r,
   '1/2':     (r) => r * 0.5,
+};
+
+export const FAMILY_RATIOS = {
+  '5':  ['φ', 'φ⁻¹', 'φ/2', 'φ⁻¹/2', '√5', '1', '1/2'],
+  '10': ['φ', 'φ⁻¹', 'φ/2', 'φ⁻¹/2', '√5', '1', '1/2'],
+  '4':  ['√2', '√2/2', '1', '1/2'],
+  '8':  ['√2', '√2/2', '1', '1/2'],
+  '3':  ['√3', '√3/2', '1', '1/2'],
+  '6':  ['√3', '√3/2', '1', '1/2'],
+  '12': ['√3', '√3/2', '1', '1/2'],
 };
 
 export const RATIO_NAMES = Object.keys(RATIOS);
@@ -44,12 +56,19 @@ export function snapToRatio(rawDist, r, threshold = 8) {
  * at all named ratio intersections within the fundamental domain.
  *
  * The artist sees these as faint dots. Endpoints snap to them gently.
+ * @param {object} fundamentalDomain
+ * @param {number} r
+ * @param {number} n - the symmetry fold count (used for filtering)
  */
-export function buildProportionalGrid(fundamentalDomain, r) {
+export function buildProportionalGrid(fundamentalDomain, r, n) {
   const { vertices } = fundamentalDomain;
   if (!vertices || vertices.length < 3) return [];
   
   const points = [];
+
+  // Filter ratios by symmetry family
+  const allowedRatios = FAMILY_RATIOS[n?.toString()] || RATIO_NAMES;
+  const filteredRatios = Object.entries(RATIOS).filter(([name]) => allowedRatios.includes(name));
 
   // For each pair of vertices, place candidate points at all ratio distances
   // along the edge between them.
@@ -58,8 +77,9 @@ export function buildProportionalGrid(fundamentalDomain, r) {
     const b = vertices[(i + 1) % vertices.length];
     const edgeDir = vec2.normalize(vec2.sub(b, a));
     const edgeLen = vec2.dist(a, b);
+    const edgeNormal = vec2.rotate(edgeDir, Math.PI / 2);
 
-    for (const [name, fn] of Object.entries(RATIOS)) {
+    for (const [name, fn] of filteredRatios) {
       const d = fn(r);
       // Use epsilon to include endpoints (floating point stability)
       if (d > edgeLen + 1e-4) continue;
@@ -70,8 +90,11 @@ export function buildProportionalGrid(fundamentalDomain, r) {
       let existing = points.find(ep => vec2.dist(ep.point, p) < 1e-4);
       if (existing) {
         if (!existing.labels.includes(name)) existing.labels.push(name);
+        // If it's on an edge, it might have multiple normals if it's a vertex,
+        // but for notches we just need one or we can average them.
+        // For simplicity, we'll just keep the first one we find.
       } else {
-        points.push({ point: p, labels: [name] });
+        points.push({ point: p, labels: [name], edgeNormal });
       }
     }
   }

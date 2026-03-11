@@ -4,8 +4,9 @@ import { createStampEditor } from './editor.js';
 import { WALLPAPER_GROUPS } from '../wallpaperGroups/index.js';
 
 function setupEditor() {
-  const [scale, setScale] = createSignal(100);
-  return createStampEditor(WALLPAPER_GROUPS.p4m, scale);
+  const [n] = createSignal(8);
+  const [scale] = createSignal(100);
+  return createStampEditor({ wallpaperGroup: WALLPAPER_GROUPS.p4m, n, scale });
 }
 
 describe('Stamp Editor', () => {
@@ -316,9 +317,16 @@ describe('Stamp Editor', () => {
 
   describe('Snapping Toggle', () => {
     test('snapEndpoint returns raw point when snapping is disabled', () => createRoot(dispose => {
+      const [n] = createSignal(10);
       const [scale] = createSignal(100);
       const [snappingEnabled, setSnappingEnabled] = createSignal(false);
-      const editor = createStampEditor(WALLPAPER_GROUPS.p4m, scale, [], snappingEnabled);
+      const editor = createStampEditor({
+        wallpaperGroup: WALLPAPER_GROUPS.p4m, 
+        n, 
+        scale, 
+        initialAuthoredSegments: [], 
+        snappingEnabled 
+      });
       
       const target = editor.proportionalGrid().find(p => p.labels.includes('center')).point;
       const near = { x: target.x + 3, y: target.y + 4 };

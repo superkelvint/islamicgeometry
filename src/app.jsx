@@ -18,6 +18,7 @@ import { createReferenceImage }     from './renderer/referenceImage.js';
 import { PRESETS, DEFAULT_PRESET }  from './presets/index.js';
 import { RATIO_NAMES }             from './stamp/proportions.js';
 import { mapToDomain }             from './domain/shared/motifToDomain.js';
+import { RATIO_METADATA, getRatioDescription, MATHEMATICS_OF_BEAUTY_TEXT } from './stamp/ratioMetadata.js';
 
 export default function App() {
   // ── Persistence ──────────────────────────────────────────────────
@@ -59,7 +60,13 @@ export default function App() {
   });
 
   // ── Stamp editor ─────────────────────────────────────────────────
-  const stampEditor = createMemo(() => createStampEditor(group(), scale, savedState.authoredSegments || [], snappingEnabled));
+  const stampEditor = createMemo(() => createStampEditor({
+    wallpaperGroup: group(),
+    n,
+    scale,
+    initialAuthoredSegments: savedState.authoredSegments || [],
+    snappingEnabled
+  }));
 
   // ── Persistence effect ───────────────────────────────────────────
   createEffect(() => {
@@ -350,22 +357,66 @@ export default function App() {
         {/* Ratio Labels Selectors */}
         <Show when={stampEditor().proportionalGrid().length > 0}>
           <div style={{ 'margin-top': '8px' }}>
-            <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '4px' }}>Show Ratio Labels</div>
-            <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '8px' }}>
+            <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '6px', 'display': 'flex', 'align-items': 'center', 'gap': '6px' }}>
+              <span>Show Ratio Labels</span>
+              <div 
+                class="info-tooltip-trigger" 
+                style={{ cursor: 'help', color: '#c8a04a', 'font-size': '12px', 'font-weight': 'bold', 'position': 'relative' }}
+              >
+                ⓘ
+                <div class="info-tooltip">
+                  <div style={{ 'font-weight': 'bold', 'margin-bottom': '6px', color: '#c8a04a' }}>The Mathematics of Beauty</div>
+                  <div style={{ 'line-height': '1.4', 'font-size': '11px', 'color': '#eee', 'white-space': 'pre-line' }}>
+                    {MATHEMATICS_OF_BEAUTY_TEXT.trim().replace('### The Mathematics of Beauty\n', '')}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', 'flex-direction': 'column', gap: '8px' }}>
               <For each={RATIO_NAMES.filter(r => stampEditor().proportionalGrid().some(p => p.labels.includes(r)))}>
-                {ratio => (
-                  <label style={{ 'font-size': '11px', display: 'flex', 'align-items': 'center', gap: '3px', cursor: 'pointer' }}>
-                    <input type="checkbox" 
-                      checked={visibleRatios().has(ratio)}
-                      onChange={e => {
-                        const next = new Set(visibleRatios());
-                        if (e.target.checked) next.add(ratio);
-                        else next.delete(ratio);
-                        setVisibleRatios(next);
-                      }} />
-                    {ratio}
-                  </label>
-                )}
+                {ratio => {
+                  const isGoverning = RATIO_METADATA[ratio]?.descriptions?.[n().toString()];
+                  return (
+                    <div style={{ display: 'flex', 'flex-direction': 'column', gap: '4px' }}>
+                      <label style={{ 
+                        'font-size': '11px', 
+                        display: 'flex', 
+                        'align-items': 'center', 
+                        gap: '6px', 
+                        cursor: 'pointer',
+                        color: visibleRatios().has(ratio) ? '#eee' : '#aaa'
+                      }}>
+                        <input type="checkbox" 
+                          checked={visibleRatios().has(ratio)}
+                          onChange={e => {
+                            const next = new Set(visibleRatios());
+                            if (e.target.checked) next.add(ratio);
+                            else next.delete(ratio);
+                            setVisibleRatios(next);
+                          }} />
+                        <span style={{ 'font-family': 'monospace', 'font-weight': 'bold' }}>{ratio}</span>
+                        <Show when={isGoverning}>
+                          <span style={{ color: '#c8a04a', 'font-size': '10px' }} title="Governing symmetry constant">★</span>
+                        </Show>
+                      </label>
+                      <Show when={visibleRatios().has(ratio)}>
+                        <div style={{ 
+                          'font-size': '10px', 
+                          color: '#888', 
+                          'padding-left': '20px', 
+                          'line-height': '1.4',
+                          'font-style': 'italic',
+                          background: 'rgba(200,160,74,0.05)',
+                          padding: '4px 8px 4px 20px',
+                          'border-radius': '0 4px 4px 0',
+                          'border-left': '1px solid rgba(200,160,74,0.2)'
+                        }}>
+                          {getRatioDescription(ratio, n())}
+                        </div>
+                      </Show>
+                    </div>
+                  );
+                }}
               </For>
             </div>
           </div>
@@ -654,6 +705,24 @@ export default function App() {
         @keyframes fadeIn {
           from { opacity: 0; transform: translate(-50%, 10px); }
           to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .info-tooltip-trigger:hover .info-tooltip {
+          display: block;
+        }
+        .info-tooltip {
+          display: none;
+          position: absolute;
+          top: 20px;
+          left: 0;
+          width: 280px;
+          background: #222;
+          color: #eee;
+          padding: 12px;
+          border-radius: 6px;
+          border: 1px solid #c8a04a;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+          z-index: 100;
+          pointer-events: none;
         }
       `}</style>
 
