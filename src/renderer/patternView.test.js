@@ -40,7 +40,28 @@ describe('patternView', () => {
       getContext: vi.fn(() => ctx),
       width: 800,
       height: 600,
+      clientWidth: 800,
+      clientHeight: 600,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     };
+  });
+
+  const createMockRefImageObj = () => ({
+    image: () => null,
+    opacity: () => 0.5,
+    manualOffset: () => ({ x: 0, y: 0 }),
+    manualScale: () => 1.0,
+    manualRotation: () => 0,
+    isAnchoring: () => false,
+    anchorTransform: () => null,
+    anchors: () => [],
+  });
+
+  const createMockStampEditor = () => ({
+    scaledAxes: () => [],
+    proportionalGrid: () => [],
+    authoredSegments: () => [],
   });
 
   it('renders segments from symmetryField', () => {
@@ -52,6 +73,11 @@ describe('patternView', () => {
       interlace: () => ({ crossings: [] }),
       showInterlace: () => false,
       contradictions: () => [],
+      refImageObj: createMockRefImageObj(),
+      stampEditor: createMockStampEditor,
+      scale: () => 150,
+      group: () => null,
+      showDomain: () => false,
     };
 
     attachPatternView(canvas, signals);
@@ -76,6 +102,11 @@ describe('patternView', () => {
       }),
       showInterlace: () => true,
       contradictions: () => [],
+      refImageObj: createMockRefImageObj(),
+      stampEditor: createMockStampEditor,
+      scale: () => 150,
+      group: () => null,
+      showDomain: () => false,
     };
 
     attachPatternView(canvas, signals);
@@ -94,6 +125,11 @@ describe('patternView', () => {
       }),
       showInterlace: () => false,
       contradictions: () => [{ crossingId: 0 }],
+      refImageObj: createMockRefImageObj(),
+      stampEditor: createMockStampEditor,
+      scale: () => 150,
+      group: () => null,
+      showDomain: () => false,
     };
 
     attachPatternView(canvas, signals);

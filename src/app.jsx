@@ -1,4 +1,5 @@
 import { createSignal, createMemo, createEffect, onMount, Show, For } from 'solid-js';
+import { render } from 'solid-js/web';
 import { createSnapGrid }           from './geometry/snapGrid.js';
 import { createFramework }          from './domain/hankin/framework.js';
 import { createContactAngle }       from './domain/hankin/contactAngle.js';
@@ -13,6 +14,7 @@ import { createStampEditor }        from './stamp/editor.js';
 import { groupForFold }             from './wallpaperGroups/index.js';
 import { attachStampView }          from './renderer/stampView.js';
 import { attachPatternView }        from './renderer/patternView.js';
+import { createReferenceImage }     from './renderer/referenceImage.js';
 import { PRESETS, DEFAULT_PRESET }  from './presets/index.js';
 import { RATIO_NAMES }             from './stamp/proportions.js';
 import { mapToDomain }             from './domain/shared/motifToDomain.js';
@@ -38,16 +40,11 @@ export default function App() {
   const [step,       setStep]       = createSignal(savedState.step || DEFAULT_PRESET.params.step || 3);
   const [innerScale, setInnerScale] = createSignal(savedState.innerScale ?? DEFAULT_PRESET.params.innerScale ?? null);
 
-  // ── Reference Image ─────────────────────────────────────────────
-  const [refImage,    setRefImage]    = createSignal(null);
-  const [refOpacity,  setRefOpacity]  = createSignal(0.35);
-  const [refOffset,   setRefOffset]   = createSignal({ x: 0, y: 0 });
-  const [refScale,    setRefScale]    = createSignal(1.0);
-  const [isMovingImage, setIsMovingImage] = createSignal(false);
-  const [showDomain, setShowDomain] = createSignal(true);
-
   const framework = createFramework(n, scale);
   const group     = createMemo(() => groupForFold(n()));
+  const refImageObj = createReferenceImage(group, scale, savedState);
+  const [showDomain, setShowDomain] = createSignal(savedState.showDomain ?? true);
+  const [imageBase64, setImageBase64] = createSignal(savedState.refImageBase64 || null);
 
   // ── Grouped Presets for UI ───────────────────────────────────────
   const groupedPresets = createMemo(() => {
@@ -74,9 +71,30 @@ export default function App() {
       innerScale: innerScale(),
       authoredSegments: stampEditor().authoredSegments(),
       visibleRatios: Array.from(visibleRatios()),
-      selectedPresetId: selectedPreset()?.id
+      selectedPresetId: selectedPreset()?.id,
+      showDomain: showDomain(),
+      refImageBase64: imageBase64(),
+      refImageAnchors: refImageObj.anchors(),
+      refImageOffset: refImageObj.manualOffset(),
+      refImageScale: refImageObj.manualScale(),
+      refImageRotation: refImageObj.manualRotation(),
+      refImageOpacity: refImageObj.opacity()
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+        // If image is too big, try saving without it
+        delete state.refImageBase64;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e2) {
+          console.error("Failed to save state to localStorage even without image", e2);
+        }
+      } else {
+        console.error("Failed to save state to localStorage", e);
+      }
+    }
   });
 
   // ── Snap grid ────────────────────────────────────────────────────
@@ -159,16 +177,18 @@ export default function App() {
       stampEditor:   stampEditor,
       group:         group,
       scale:         scale,
-      refImage,
-      refOpacity,
-      refOffset,
-      setRefOffset,
-      refScale,
-      setRefScale,
-      isMovingImage,
-      visibleRatios,
+      refImageObj:   refImageObj,
+      visibleRatios: visibleRatios,
       showDomain,
     });
+
+    // Restore image from Base64 if present
+    const base64 = imageBase64();
+    if (base64) {
+      const img = new Image();
+      img.onload = () => refImageObj.setImage(img);
+      img.src = base64;
+    }
 
     const handleKeyDown = (e) => {
       const isZ = e.key.toLowerCase() === 'z';
@@ -215,9 +235,12 @@ export default function App() {
     reader.onload = (event) => {
       const img = new Image();
       img.onload = () => {
-        setRefImage(img);
-        setRefOffset({ x: 0, y: 0 });
-        setRefScale(1.0);
+        // If it's a completely different image name, we might want to reset,
+        // but the user's request is "don't make me redo it", so let's keep them
+        // the state is already restored from localStorage in savedState
+        refImageObj.setImage(img);
+        setImageBase64(event.target.result);
+        refImageObj.setIsMovingImage(false);
       };
       img.src = event.target.result;
     };
@@ -512,7 +535,7 @@ export default function App() {
               <span style={{ color: '#aaa' }}>Ref Image:</span>
               <input type="file" accept="image/*" onChange={handleRefImageUpload} style={{ display: 'none' }} id="ref-image-upload" />
               <label for="ref-image-upload" style={{ background: '#333', color: '#eee', padding: '2px 8px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px' }}>
-                {refImage() ? 'Replace' : 'Upload'}
+                {refImageObj.image() ? 'Replace' : 'Upload'}
               </label>
 
               <label style={{ display: 'flex', 'align-items': 'center', gap: '4px', cursor: 'pointer', 'font-size': '10px', color: '#aaa' }}>
@@ -520,34 +543,50 @@ export default function App() {
                 Show Domain
               </label>
               
-              <Show when={refImage()}>
-                <button onClick={() => setIsMovingImage(!isMovingImage())} 
+              <Show when={refImageObj.image()}>
+                <button 
+                  onClick={() => { refImageObj.setAnchors([]); refImageObj.setIsAnchoring(true); }}
                   style={{
-                    background: isMovingImage() ? '#c8a04a' : '#333',
-                    color: isMovingImage() ? '#111' : '#eee',
+                    background: refImageObj.isAnchoring() ? '#00ffcc' : '#333',
+                    color: refImageObj.isAnchoring() ? '#000' : '#eee',
+                    padding: '2px 8px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none'
+                  }}
+                >
+                  {refImageObj.isAnchoring() ? "Anchoring Mode..." : "Set Alignment Anchors"}
+                </button>
+
+                <button onClick={() => refImageObj.setIsMovingImage(!refImageObj.isMovingImage())} 
+                  style={{
+                    background: refImageObj.isMovingImage() ? '#c8a04a' : '#333',
+                    color: refImageObj.isMovingImage() ? '#111' : '#eee',
                     padding: '2px 8px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none'
                   }}>
-                  {isMovingImage() ? 'Lock Alignment' : 'Move Image'}
+                  {refImageObj.isMovingImage() ? 'Lock Position' : 'Move Image'}
                 </button>
                 
                 <div style={{ display: 'flex', 'align-items': 'center', gap: '4px' }}>
                   <span style={{ 'font-size': '10px', color: '#888' }}>Opacity:</span>
-                  <input type="range" min="0" max="1" step="0.05" value={refOpacity()} 
-                    onInput={e => setRefOpacity(+e.target.value)} style={{ width: '60px', height: '4px' }} />
+                  <input type="range" min="0" max="1" step="0.05" value={refImageObj.opacity()} 
+                    onInput={e => refImageObj.setOpacity(+e.target.value)} style={{ width: '60px', height: '4px' }} />
                 </div>
 
                 <div style={{ display: 'flex', 'align-items': 'center', gap: '4px' }}>
                   <span style={{ 'font-size': '10px', color: '#888' }}>Scale:</span>
-                  <input type="range" min="0.1" max="5" step="0.1" value={refScale()} 
-                    onInput={e => setRefScale(+e.target.value)} style={{ width: '60px', height: '4px' }} />
+                  <input type="range" min="0.1" max="5" step="0.1" value={refImageObj.manualScale()} 
+                    onInput={e => refImageObj.setManualScale(+e.target.value)} style={{ width: '60px', height: '4px' }} />
                 </div>
 
-                <button onClick={() => { setRefOffset({x:0, y:0}); setRefScale(1.0); }}
+                <button onClick={() => { 
+                    refImageObj.setManualOffset({x:0, y:0}); 
+                    refImageObj.setManualScale(1.0); 
+                    refImageObj.setManualRotation(0);
+                    refImageObj.setAnchors([]);
+                  }}
                   style={{ background: '#333', color: '#eee', padding: '2px 6px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none' }}>
                   Reset
                 </button>
                 
-                <button onClick={() => { setRefImage(null); setIsMovingImage(false); }}
+                <button onClick={() => { refImageObj.setImage(null); setImageBase64(null); refImageObj.setIsMovingImage(false); }}
                   style={{ background: '#422', color: '#f88', padding: '2px 6px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none' }}>
                   Clear
                 </button>
@@ -583,4 +622,9 @@ export default function App() {
 
     </div>
   );
+}
+
+const root = document.getElementById('root');
+if (root) {
+  render(() => <App />, root);
 }
