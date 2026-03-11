@@ -26,7 +26,7 @@ export default function App() {
   const [n,             setN]             = createSignal(savedState.n || DEFAULT_PRESET.n);
   const [scale,         setScale]         = createSignal(savedState.scale || 150);
   const [method,        setMethod]        = createSignal(savedState.method || DEFAULT_PRESET.method);
-  const [showInterlace, setShowInterlace] = createSignal(savedState.showInterlace ?? true);
+  const [showInterlace, setShowInterlace] = createSignal(savedState.showInterlace ?? false);
   const [visibleRatios, setVisibleRatios] = createSignal(new Set(savedState.visibleRatios || []));
   const [selectedPreset, setPreset]       = createSignal(PRESETS.find(p => p.id === savedState.selectedPresetId) || null);
   const [toast, setToast]                 = createSignal(null);
@@ -37,6 +37,14 @@ export default function App() {
   // ── Circle parameters ────────────────────────────────────────────
   const [step,       setStep]       = createSignal(savedState.step || DEFAULT_PRESET.params.step || 3);
   const [innerScale, setInnerScale] = createSignal(savedState.innerScale ?? DEFAULT_PRESET.params.innerScale ?? null);
+
+  // ── Reference Image ─────────────────────────────────────────────
+  const [refImage,    setRefImage]    = createSignal(null);
+  const [refOpacity,  setRefOpacity]  = createSignal(0.35);
+  const [refOffset,   setRefOffset]   = createSignal({ x: 0, y: 0 });
+  const [refScale,    setRefScale]    = createSignal(1.0);
+  const [isMovingImage, setIsMovingImage] = createSignal(false);
+  const [showDomain, setShowDomain] = createSignal(true);
 
   const framework = createFramework(n, scale);
   const group     = createMemo(() => groupForFold(n()));
@@ -148,6 +156,18 @@ export default function App() {
       interlace:     woven,
       showInterlace,
       contradictions: () => woven().contradictions,
+      stampEditor:   stampEditor,
+      group:         group,
+      scale:         scale,
+      refImage,
+      refOpacity,
+      refOffset,
+      setRefOffset,
+      refScale,
+      setRefScale,
+      isMovingImage,
+      visibleRatios,
+      showDomain,
     });
 
     const handleKeyDown = (e) => {
@@ -186,6 +206,22 @@ export default function App() {
 
     // 3. Inject the micro edits
     stampEditor().loadMicroEdits(preset.microEdits);
+  };
+
+  const handleRefImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        setRefImage(img);
+        setRefOffset({ x: 0, y: 0 });
+        setRefScale(1.0);
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   const exportToConsole = () => {
@@ -468,8 +504,56 @@ export default function App() {
 
       {/* Right panel: pattern view */}
       <div style={{ flex: 1, display: 'flex', 'flex-direction': 'column', background: '#0a0a0a' }}>
-        <div style={{ 'font-size': '11px', color: '#666', padding: '12px 20px', 'border-bottom': '1px solid #222', display: 'flex', 'justify-content': 'space-between' }}>
-          <span>Tiled Pattern View (Read-Only)</span>
+        <div style={{ 'font-size': '11px', color: '#666', padding: '8px 20px', 'border-bottom': '1px solid #222', display: 'flex', 'justify-content': 'space-between', 'align-items': 'center', background: '#151515' }}>
+          <div style={{ display: 'flex', 'align-items': 'center', gap: '12px' }}>
+            <span style={{ 'font-weight': 'bold', color: '#888' }}>Tiled Pattern View</span>
+            
+            <div style={{ display: 'flex', 'align-items': 'center', gap: '8px', border: '1px solid #333', padding: '2px 8px', 'border-radius': '4px', background: '#222' }}>
+              <span style={{ color: '#aaa' }}>Ref Image:</span>
+              <input type="file" accept="image/*" onChange={handleRefImageUpload} style={{ display: 'none' }} id="ref-image-upload" />
+              <label for="ref-image-upload" style={{ background: '#333', color: '#eee', padding: '2px 8px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px' }}>
+                {refImage() ? 'Replace' : 'Upload'}
+              </label>
+
+              <label style={{ display: 'flex', 'align-items': 'center', gap: '4px', cursor: 'pointer', 'font-size': '10px', color: '#aaa' }}>
+                <input type="checkbox" checked={showDomain()} onChange={e => setShowDomain(e.target.checked)} />
+                Show Domain
+              </label>
+              
+              <Show when={refImage()}>
+                <button onClick={() => setIsMovingImage(!isMovingImage())} 
+                  style={{
+                    background: isMovingImage() ? '#c8a04a' : '#333',
+                    color: isMovingImage() ? '#111' : '#eee',
+                    padding: '2px 8px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none'
+                  }}>
+                  {isMovingImage() ? 'Lock Alignment' : 'Move Image'}
+                </button>
+                
+                <div style={{ display: 'flex', 'align-items': 'center', gap: '4px' }}>
+                  <span style={{ 'font-size': '10px', color: '#888' }}>Opacity:</span>
+                  <input type="range" min="0" max="1" step="0.05" value={refOpacity()} 
+                    onInput={e => setRefOpacity(+e.target.value)} style={{ width: '60px', height: '4px' }} />
+                </div>
+
+                <div style={{ display: 'flex', 'align-items': 'center', gap: '4px' }}>
+                  <span style={{ 'font-size': '10px', color: '#888' }}>Scale:</span>
+                  <input type="range" min="0.1" max="5" step="0.1" value={refScale()} 
+                    onInput={e => setRefScale(+e.target.value)} style={{ width: '60px', height: '4px' }} />
+                </div>
+
+                <button onClick={() => { setRefOffset({x:0, y:0}); setRefScale(1.0); }}
+                  style={{ background: '#333', color: '#eee', padding: '2px 6px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none' }}>
+                  Reset
+                </button>
+                
+                <button onClick={() => { setRefImage(null); setIsMovingImage(false); }}
+                  style={{ background: '#422', color: '#f88', padding: '2px 6px', 'border-radius': '3px', cursor: 'pointer', 'font-size': '10px', border: 'none' }}>
+                  Clear
+                </button>
+              </Show>
+            </div>
+          </div>
           <span>{woven().crossings.length} Crossings • {snappedSegments().length} Unit Segments</span>
         </div>
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
