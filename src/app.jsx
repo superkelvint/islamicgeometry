@@ -32,6 +32,8 @@ export default function App() {
   const [visibleRatios, setVisibleRatios] = createSignal(new Set(savedState.visibleRatios || []));
   const [selectedPreset, setPreset]       = createSignal(PRESETS.find(p => p.id === savedState.selectedPresetId) || null);
   const [toast, setToast]                 = createSignal(null);
+  const [stampZoom, setStampZoom]         = createSignal(1);
+  const [snappingEnabled, setSnappingEnabled] = createSignal(savedState.snappingEnabled ?? true);
 
   // ── Hankin parameters ────────────────────────────────────────────
   const [rawAngle,   setRawAngle]   = createSignal(savedState.rawAngle || DEFAULT_PRESET.params.rawAngle || 60);
@@ -57,7 +59,7 @@ export default function App() {
   });
 
   // ── Stamp editor ─────────────────────────────────────────────────
-  const stampEditor = createMemo(() => createStampEditor(group(), scale, savedState.authoredSegments || []));
+  const stampEditor = createMemo(() => createStampEditor(group(), scale, savedState.authoredSegments || [], snappingEnabled));
 
   // ── Persistence effect ───────────────────────────────────────────
   createEffect(() => {
@@ -78,7 +80,8 @@ export default function App() {
       refImageOffset: refImageObj.manualOffset(),
       refImageScale: refImageObj.manualScale(),
       refImageRotation: refImageObj.manualRotation(),
-      refImageOpacity: refImageObj.opacity()
+      refImageOpacity: refImageObj.opacity(),
+      snappingEnabled: snappingEnabled()
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -166,10 +169,12 @@ export default function App() {
 
   // ── Canvas refs ───────────────────────────────────────────────────
   let stampCanvas, patternCanvas;
+  const [patternViewZoom, setPatternViewZoom] = createSignal(1);
+  let resetPatternView = () => {};
 
   onMount(() => {
-    attachStampView(stampCanvas, stampEditor, group, scale, visibleRatios);
-    attachPatternView(patternCanvas, {
+    attachStampView(stampCanvas, stampEditor, group, scale, visibleRatios, stampZoom);
+    const pv = attachPatternView(patternCanvas, {
       symmetryField: pattern,
       interlace:     woven,
       showInterlace,
@@ -181,6 +186,8 @@ export default function App() {
       visibleRatios: visibleRatios,
       showDomain,
     });
+    resetPatternView = pv.resetView;
+    createEffect(() => setPatternViewZoom(pv.viewZoom()));
 
     // Restore image from Base64 if present
     const base64 = imageBase64();
@@ -300,8 +307,32 @@ export default function App() {
 
         {/* Stamp canvas */}
         <div>
-          <div style={{ 'font-size': '11px', color: '#888', 'margin-bottom': '4px' }}>
-            Fundamental Domain — edit here
+          <div style={{ display: 'flex', 'justify-content': 'space-between', 'align-items': 'center', 'margin-bottom': '4px' }}>
+            <div style={{ 'font-size': '11px', color: '#888' }}>Fundamental Domain — edit here</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                onClick={() => setSnappingEnabled(!snappingEnabled())}
+                style={{
+                  background: snappingEnabled() ? '#c8a04a' : '#2a2a2a',
+                  color: snappingEnabled() ? '#111' : '#aaa',
+                  border: '1px solid #444', padding: '2px 8px',
+                  'font-size': '10px', 'border-radius': '4px', cursor: 'pointer'
+                }}
+              >
+                Snap: {snappingEnabled() ? 'ON' : 'OFF'}
+              </button>
+              <button
+                onClick={() => setStampZoom(z => z === 1 ? 2 : 1)}
+                style={{
+                  background: stampZoom() === 2 ? '#c8a04a' : '#2a2a2a',
+                  color: stampZoom() === 2 ? '#111' : '#aaa',
+                  border: '1px solid #444', padding: '2px 8px',
+                  'font-size': '10px', 'border-radius': '4px', cursor: 'pointer'
+                }}
+              >
+                {stampZoom() === 1 ? '2×' : '1×'}
+              </button>
+            </div>
           </div>
           <canvas ref={stampCanvas} 
                   width={320 * (window.devicePixelRatio || 1)} 
@@ -530,6 +561,12 @@ export default function App() {
         <div style={{ 'font-size': '11px', color: '#666', padding: '8px 20px', 'border-bottom': '1px solid #222', display: 'flex', 'justify-content': 'space-between', 'align-items': 'center', background: '#151515' }}>
           <div style={{ display: 'flex', 'align-items': 'center', gap: '12px' }}>
             <span style={{ 'font-weight': 'bold', color: '#888' }}>Tiled Pattern View</span>
+            <span style={{ color: '#555', 'font-size': '10px' }}>{Math.round(patternViewZoom() * 100)}%</span>
+            <button onClick={() => resetPatternView()}
+              style={{ background: '#2a2a2a', color: '#888', border: '1px solid #444',
+                       padding: '2px 6px', 'font-size': '10px', 'border-radius': '3px', cursor: 'pointer' }}>
+              Reset View
+            </button>
             
             <div style={{ display: 'flex', 'align-items': 'center', gap: '8px', border: '1px solid #333', padding: '2px 8px', 'border-radius': '4px', background: '#222' }}>
               <span style={{ color: '#aaa' }}>Ref Image:</span>

@@ -18,6 +18,11 @@ export function attachPatternView(canvas, signals) {
   const [dragState, setDragState] = createSignal(null);
   const [hoverState, setHoverState] = createSignal(null);
   const [mousePos, setMousePos] = createSignal({ x: 0, y: 0 });
+
+  // ── View pan/zoom ─────────────────────────────────────────────────
+  const [viewZoom, setViewZoom] = createSignal(1);
+  const [viewPan,  setViewPan]  = createSignal({ x: 0, y: 0 });
+  const [resizeKey, setResizeKey] = createSignal(0);
   const memoCenter = createMemo(() => {
     const s = signals.scale();
     const group = signals.group();
@@ -38,6 +43,7 @@ export function attachPatternView(canvas, signals) {
   });
 
   createEffect(() => {
+    resizeKey(); // Re-trigger HDPI check on window resize
     const dpr = window.devicePixelRatio || 1;
     const logicalWidth = canvas.clientWidth || 800;
     const logicalHeight = canvas.clientHeight || 600;
@@ -45,6 +51,7 @@ export function attachPatternView(canvas, signals) {
     if (canvas.width !== logicalWidth * dpr || canvas.height !== logicalHeight * dpr) {
       canvas.width = logicalWidth * dpr;
       canvas.height = logicalHeight * dpr;
+      // When size changes, we might need a re-render
     }
 
     const refImageObj = signals.refImageObj;
@@ -73,29 +80,41 @@ export function attachPatternView(canvas, signals) {
     // This MUST match Stamp View's centering logic to keep coordinates consistent.
     const { centerX, centerY, domain } = memoCenter();
 
+    const vz = viewZoom();
+    const vp = viewPan();
+
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.translate(logicalWidth / 2 - centerX, logicalHeight / 2 - centerY);
+    // Outer: view pan/zoom (centered on canvas)
+    ctx.translate(logicalWidth / 2 + vp.x, logicalHeight / 2 + vp.y);
+    ctx.scale(vz, vz);
+    // Outer context is now at the view center (which matches domain center by default)
+    // We will apply domain centering (-centerX) ONLY for pattern layers.
 
     // 2. Reference Image Layer
     if (refImage) {
       ctx.save();
-      // Apply manual adjustments 
-      ctx.translate(refOffset.x, refOffset.y);
-      ctx.scale(refScale, refScale);
-      ctx.rotate(refRotation);
-
       ctx.globalAlpha = refOpacity;
 
       if (transform && !isAnchoring) {
+        // Move from view-center space to domain-origin space
+        ctx.translate(-centerX, -centerY);
+
+        // Apply manual adjustments in domain space
+        ctx.translate(refOffset.x, refOffset.y);
+        ctx.scale(refScale, refScale);
+        ctx.rotate(refRotation);
+
         // Apply calculated 2-point mapping
         ctx.rotate(transform.rotation);
         ctx.scale(transform.scale, transform.scale);
         // Translate so Point 1 is at the context origin (which is Pattern Origin)
         ctx.translate(-transform.originX, -transform.originY);
       } else {
-        // Fallback: Stay centered on CANVAS (requires shifting back from pattern origin)
-        ctx.translate(centerX, centerY);
+        // Fallback: Stay centered on the view center (domain center)
+        ctx.translate(refOffset.x, refOffset.y);
+        ctx.rotate(refRotation);
+        ctx.scale(refScale, refScale);
         ctx.translate(-refImage.width / 2, -refImage.height / 2);
       }
 
@@ -116,6 +135,9 @@ export function attachPatternView(canvas, signals) {
     }
 
     // 2. Fundamental Domain Overlay (Projected)
+    ctx.save();
+    ctx.translate(-centerX, -centerY);
+
     const showDomain = signals.showDomain();
     if (group && showDomain) {
       ctx.beginPath();
@@ -156,46 +178,6 @@ export function attachPatternView(canvas, signals) {
           ctx.fillText(labelsToShow.join(', '), point.x + 4, point.y - 4);
         }
       }
-    }
-
-    // 2c. Anchoring Instructions Overlay
-    if (isAnchoring) {
-      const anchors = refImageObj.anchors();
-      const prompt = anchors.length === 0 
-        ? "STEP 1: Click the center of a main star (Origin)" 
-        : "STEP 2: Click an adjacent star in the lattice direction (Scale/Rotate)";
-      
-      ctx.save();
-      // Draw a dark semi-transparent banner at the top
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(-logicalWidth/2, -logicalHeight/2, logicalWidth, 40);
-      
-      ctx.fillStyle = '#00ffcc';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(prompt, 0, -logicalHeight/2 + 25);
-      ctx.restore();
-
-      // 2d. Crosshair Guide Lines
-      const m = mousePos();
-      ctx.save();
-      ctx.strokeStyle = 'rgba(0, 255, 204, 0.4)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      
-      // Vertical line
-      ctx.beginPath();
-      ctx.moveTo(m.x, -logicalHeight);
-      ctx.lineTo(m.x, logicalHeight);
-      ctx.stroke();
-
-      // Horizontal line
-      ctx.beginPath();
-      ctx.moveTo(-logicalWidth, m.y);
-      ctx.lineTo(logicalWidth, m.y);
-      ctx.stroke();
-      
-      ctx.restore();
     }
 
     // 3. Render all segments (Gold)
@@ -284,8 +266,40 @@ export function attachPatternView(canvas, signals) {
       }
     }
 
-    ctx.restore();
+    ctx.restore(); // domain transform
+    ctx.restore(); // view transform (vz, vp)
+
+    // Anchoring overlay — drawn in screen space (dpr-scaled only)
+    if (isAnchoring) {
+      const anchors = refImageObj.anchors();
+      const prompt = anchors.length === 0
+        ? 'STEP 1: Click the center of a main star (Origin)'
+        : 'STEP 2: Click an adjacent star in the lattice direction (Scale/Rotate)';
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      // Banner
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(0, 0, logicalWidth, 40);
+      ctx.fillStyle = '#00ffcc';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(prompt, logicalWidth / 2, 26);
+
+      // Crosshair — convert domain mousePos → screen
+      const m = mousePos(); // domain-space
+      const screenMx = (m.x - centerX) * vz + logicalWidth  / 2 + vp.x;
+      const screenMy = (m.y - centerY) * vz + logicalHeight / 2 + vp.y;
+      ctx.strokeStyle = 'rgba(0, 255, 204, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(screenMx, 0);            ctx.lineTo(screenMx, logicalHeight); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, screenMy);            ctx.lineTo(logicalWidth, screenMy);  ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
   });
+
 
   function canvasPoint(e) {
     const rect = canvas.getBoundingClientRect();
@@ -293,10 +307,13 @@ export function attachPatternView(canvas, signals) {
     const py = e.clientY - rect.top;
 
     const { centerX, centerY } = memoCenter();
+    const vz = viewZoom();
+    const vp = viewPan();
 
+    // Invert: domain = (screen - canvasCenter - pan) / zoom + domainCenter
     return {
-      x: px - (canvas.clientWidth / 2 - centerX),
-      y: py - (canvas.clientHeight / 2 - centerY),
+      x: (px - canvas.clientWidth  / 2 - vp.x) / vz + centerX,
+      y: (py - canvas.clientHeight / 2 - vp.y) / vz + centerY,
     };
   }
 
@@ -316,11 +333,16 @@ export function attachPatternView(canvas, signals) {
       const manualScale = refImageObj.manualScale();
       const manualRotation = refImageObj.manualRotation();
       const { centerX, centerY } = memoCenter();
+      const vz = viewZoom();
+      const vp = viewPan();
 
-      // IMPORTANT: Click coordinates pt are already relative to Pattern Origin (0,0).
-      // If we are NOT anchored yet, the image is rendered offset by (centerX, centerY).
-      let tx = pt.x - centerX - manualOffset.x;
-      let ty = pt.y - centerY - manualOffset.y;
+      // 1. Convert back to "un-zoomed, un-panned" space relative to geometry origin (0,0)
+      let tx = pt.x - manualOffset.x;
+      let ty = pt.y - manualOffset.y;
+
+      // 2. Subtract domain center (where the image is pinned during fallback)
+      tx -= centerX;
+      ty -= centerY;
 
       const cos = Math.cos(-manualRotation);
       const sin = Math.sin(-manualRotation);
@@ -337,6 +359,10 @@ export function attachPatternView(canvas, signals) {
 
       if (refImageObj.anchors().length === 2) {
         refImageObj.setIsAnchoring(false);
+        // Reset manual adjustments after anchoring to prevent jumps/double-scaling
+        refImageObj.setManualOffset({ x: 0, y: 0 });
+        refImageObj.setManualScale(1.0);
+        refImageObj.setManualRotation(0);
       }
       return;
     }
@@ -419,14 +445,37 @@ export function attachPatternView(canvas, signals) {
   };
 
   const onWheel = e => {
-    const refImageObj = signals.refImageObj;
-    if (!refImageObj.image()) return;
     e.preventDefault();
-    const zoomSpeed = 0.001;
-    const delta = -e.deltaY * zoomSpeed;
-    const newScale = Math.max(0.1, Math.min(10, refImageObj.manualScale() * (1 + delta)));
-    refImageObj.setManualScale(newScale);
-    signals.stampEditor().setPreviewSegment(null);
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    if (e.ctrlKey || e.metaKey) {
+      // Ctrl+scroll → zoom the view, centered on the mouse cursor
+      const zoomFactor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const oldZoom = viewZoom();
+      const newZoom = Math.max(0.25, Math.min(8, oldZoom * zoomFactor));
+      // Adjust pan so the point under the cursor stays fixed
+      const vp = viewPan();
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const dx = mx - w / 2;
+      const dy = my - h / 2;
+      setViewPan({
+        x: dx - (dx - vp.x) * (newZoom / oldZoom),
+        y: dy - (dy - vp.y) * (newZoom / oldZoom),
+      });
+      setViewZoom(newZoom);
+    } else {
+      // Plain scroll → zoom the reference image (existing behaviour)
+      const refImageObj = signals.refImageObj;
+      if (!refImageObj.image()) return;
+      const zoomSpeed = 0.001;
+      const delta = -e.deltaY * zoomSpeed;
+      const newScale = Math.max(0.1, Math.min(10, refImageObj.manualScale() * (1 + delta)));
+      refImageObj.setManualScale(newScale);
+      signals.stampEditor().setPreviewSegment(null);
+    }
   };
 
   const onKeyDown = e => {
@@ -439,17 +488,65 @@ export function attachPatternView(canvas, signals) {
     }
   };
 
-  canvas.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('keydown', onKeyDown);
-  canvas.addEventListener('wheel', onWheel, { passive: false });
+  // Middle-mouse pan
+  let midDragStart = null;
+  const onMouseDownPan = e => {
+    if (e.button === 1) { // middle button
+      e.preventDefault();
+      midDragStart = { mx: e.clientX, my: e.clientY, pan: { ...viewPan() } };
+    }
+  };
+  const onMouseMovePan = e => {
+    if (!midDragStart) return;
+    setViewPan({
+      x: midDragStart.pan.x + (e.clientX - midDragStart.mx),
+      y: midDragStart.pan.y + (e.clientY - midDragStart.my),
+    });
+  };
+  const onMouseUpPan = e => {
+    if (e.button === 1) midDragStart = null;
+  };
 
-  return () => {
-    canvas.removeEventListener('mousedown', onMouseDown);
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-    window.removeEventListener('keydown', onKeyDown);
-    canvas.removeEventListener('wheel', onWheel);
+  // Double-click to reset view
+  const onDblClick = e => {
+    setViewZoom(1);
+    setViewPan({ x: 0, y: 0 });
+  };
+
+  function resetView() {
+    setViewZoom(1);
+    setViewPan({ x: 0, y: 0 });
+  }
+
+  const onResize = () => {
+    setResizeKey(k => k + 1);
+  };
+
+  canvas.addEventListener('mousedown', onMouseDown);
+  canvas.addEventListener('mousedown', onMouseDownPan);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mousemove', onMouseMovePan);
+  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('mouseup', onMouseUpPan);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('resize', onResize);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('dblclick', onDblClick);
+
+  return {
+    cleanup: () => {
+      canvas.removeEventListener('mousedown', onMouseDown);
+      canvas.removeEventListener('mousedown', onMouseDownPan);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mousemove', onMouseMovePan);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mouseup', onMouseUpPan);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('dblclick', onDblClick);
+    },
+    resetView,
+    viewZoom,
   };
 }

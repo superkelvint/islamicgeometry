@@ -12,7 +12,7 @@ import { vec2 }                      from '../geometry/vec2.js';
  * @param {object} wallpaperGroup  from WALLPAPER_GROUPS
  * @param {function} scale         signal: framework circumradius
  */
-export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments = []) {
+export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments = [], snappingEnabled = () => true) {
   const [suggestedSegments, setSuggestedSegments] = createSignal([]);
   const [authoredSegments,  setAuthoredSegments]  = createSignal(initialAuthoredSegments);
   const [claimed,           setClaimed]           = createSignal(new Set());
@@ -108,6 +108,9 @@ export function createStampEditor(wallpaperGroup, scale, initialAuthoredSegments
   }
 
   function snapEndpoint(rawPoint) {
+    if (!snappingEnabled()) {
+      return { point: rawPoint, label: null, snapped: false };
+    }
     const r     = scale();
     const axes  = scaledAxes();
     const grid  = proportionalGrid();

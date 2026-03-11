@@ -19,7 +19,7 @@ import { vec2 }         from '../geometry/vec2.js';
  *   - Drag endpoint → live snap feedback, pattern view updates in real time
  *   - Hover over authored segment → highlight, show delete option
  */
-export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale, getVisibleRatios) {
+export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale, getVisibleRatios, getZoom) {
   const ctx = canvas.getContext('2d');
   const [dragState, setDragState] = createSignal(null); // { type: 'endpoint'|'new', segIndex, endpointKey, currentPoint, snapResult }
   const [hoverState, setHoverState] = createSignal(null);
@@ -33,6 +33,7 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     const grid         = editor.proportionalGrid();
     const diagnostics  = editor.diagnostics();
     const s            = scale();
+    const zoom         = getZoom ? getZoom() : 1;
     const drag         = dragState();
     const visibleRatios = getVisibleRatios ? getVisibleRatios() : new Set();
 
@@ -62,9 +63,11 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
 
-    // Center the stamp in the canvas based on its actual geometry
+    // Center the stamp in the canvas based on its actual geometry, then apply zoom
     ctx.save();
-    ctx.translate(logicalWidth / 2 - centerX, logicalHeight / 2 - centerY);
+    ctx.translate(logicalWidth / 2, logicalHeight / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-centerX, -centerY);
 
     // 2. Draw Fundamental Domain Background
     ctx.beginPath();
@@ -206,10 +209,11 @@ export function attachStampView(canvas, getStampEditor, getWallpaperGroup, scale
 
     const logicalWidth = canvas.clientWidth;
     const logicalHeight = canvas.clientHeight;
+    const zoom = getZoom ? getZoom() : 1;
 
     return {
-      x: px - (logicalWidth / 2 - centerX),
-      y: py - (logicalHeight / 2 - centerY),
+      x: (px - logicalWidth / 2) / zoom + centerX,
+      y: (py - logicalHeight / 2) / zoom + centerY,
     };
   }
 

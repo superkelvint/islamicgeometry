@@ -313,5 +313,26 @@ describe('Stamp Editor', () => {
       dispose();
     }));
   });
+
+  describe('Snapping Toggle', () => {
+    test('snapEndpoint returns raw point when snapping is disabled', () => createRoot(dispose => {
+      const [scale] = createSignal(100);
+      const [snappingEnabled, setSnappingEnabled] = createSignal(false);
+      const editor = createStampEditor(WALLPAPER_GROUPS.p4m, scale, [], snappingEnabled);
+      
+      const target = editor.proportionalGrid().find(p => p.labels.includes('center')).point;
+      const near = { x: target.x + 3, y: target.y + 4 };
+      
+      const result = editor.snapEndpoint(near);
+      expect(result.point).toEqual(near);
+      expect(result.snapped).toBe(false);
+      
+      setSnappingEnabled(true);
+      const resultSnapped = editor.snapEndpoint(near);
+      expect(resultSnapped.point).toEqual(target);
+      expect(resultSnapped.snapped).toBe('ratio');
+      dispose();
+    }));
+  });
 });
 
