@@ -6,7 +6,7 @@ import solidPlugin from 'vite-plugin-solid';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
-  base: './',
+  base: '/islamicgeometry/',
   plugins: [solidPlugin()],
   appType: 'mpa', // Explicitly disable SPA fallback to root index.html
   resolve: {
