@@ -10,6 +10,7 @@ describe('proportions.js', () => {
       expect(RATIOS['1/2'](r)).toBe(50);
       expect(RATIOS['√2'](r)).toBeCloseTo(141.42, 1);
       expect(RATIOS['φ'](r)).toBeCloseTo(161.8, 1);
+      expect(RATIOS['√5'](r)).toBeCloseTo(223.6, 1);
     });
   });
 
@@ -27,12 +28,11 @@ describe('proportions.js', () => {
     });
 
     test('picks the closest ratio when multiple are within threshold', () => {
-      // φ⁻¹ and (√5-1)/2 are the same value.
-      // 61.8
+      // If there were overlapping ratios, we'd test that here.
+      // Now that we've consolidated, we just check φ⁻¹.
       const snapped = snapToRatio(61.9, r, 5);
       expect(snapped).not.toBeNull();
-      // It returns the first one found in Object.entries(RATIOS)
-      expect(['φ⁻¹', '(√5-1)/2']).toContain(snapped.name);
+      expect(snapped.name).toBe('φ⁻¹');
     });
   });
 
@@ -48,9 +48,9 @@ describe('proportions.js', () => {
     test('generates points along edges and center', () => {
       const grid = buildProportionalGrid(fundamentalDomain, r);
       // Edge 1: (0,0) to (100,0) - length 100
-      // Ratios <= 100: 1, 1/2, φ⁻¹, √2/2, √3/2, (√5-1)/2
+      // Ratios <= 100: 1, 1/2, φ⁻¹, √2/2, √3/2
       // Edge 2: (100,0) to (0,100) - length 141.42 (√2 * 100)
-      // Ratios <= 141.42: 1, 1/2, φ⁻¹, √2/2, √3/2, (√5-1)/2, √2
+      // Ratios <= 141.42: 1, 1/2, φ⁻¹, √2/2, √3/2, √2
       // Edge 3: (0,100) to (0,0) - length 100
       // Ratios <= 100: same as edge 1
       

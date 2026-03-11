@@ -12,7 +12,6 @@ export const RATIOS = {
   '√3':      (r) => r * Math.sqrt(3),
   '√3/2':    (r) => r * Math.sqrt(3) / 2,
   '√5':      (r) => r * Math.sqrt(5),
-  '(√5-1)/2':(r) => r * (Math.sqrt(5) - 1) / 2,
   '1':       (r) => r,
   '1/2':     (r) => r * 0.5,
 };
